@@ -43,6 +43,7 @@ from backend.models.core import (
     OutputVersion,
     VerificationStatus,
 )
+from backend.services import claims
 from backend.services.audit import verify_chain
 from backend.services.engine.appraisal import Appraisal
 from backend.services.extractor.annotations import (
@@ -311,13 +312,20 @@ def _completeness(db: Session, run_id: str, ap: Appraisal) -> Measure:
     critical = [s.key for s in catalogue if s.is_critical]
     have_critical = sum(1 for k in critical if k in ap.facts)
     metrics_ok = sum(1 for m in ap.metrics.values() if m.ok)
+    ledger = claims.build(ap)
     narrative = len(word_gen.NARRATIVE_SECTIONS)
+    written = len({c.section for c in ledger.claims if c.ok})
 
     num = have_critical + metrics_ok
     den = len(critical) + len(ap.metrics)
     missing = [k for k in critical if k not in ap.facts]
-    caveats = [f"{narrative} narrative section(s) ship as drafting prompts, "
-               f"not as generated prose, and are excluded from this count."]
+    caveats = [f"{written} of {narrative} narrative section(s) carry sentences "
+               f"bound to verified evidence; the rest are left for an analyst. "
+               f"Narrative is not counted in this figure either way."]
+    if ledger.blocked:
+        caveats.append(
+            f"{len(ledger.blocked)} proposed sentence(s) were blocked for "
+            f"stating a figure their evidence does not carry")
     if missing:
         caveats.append(f"critical fields not found: {', '.join(missing)}")
     if ap.blocked_metrics:

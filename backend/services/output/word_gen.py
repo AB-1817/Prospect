@@ -32,6 +32,7 @@ from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
 
+from backend.services import claims
 from backend.services.engine.appraisal import Appraisal, Fact
 from backend.services.output.excel_gen import status_line
 
@@ -55,10 +56,17 @@ NOT_APPLICABLE = "Not applicable to this issue"
 #: compliance view, and nothing it writes enters the document unlabelled.
 NARRATIVE_SECTIONS = [
     ("business_overview", "Business overview"),
+    ("objects_of_the_offer", "Objects of the offer"),
+    ("financial_performance", "Financial performance"),
     ("strengths", "Competitive strengths"),
     ("risks", "Key risks"),
     ("industry", "Industry and demand drivers"),
+    ("open_questions", "Open questions for the committee"),
 ]
+
+#: How a claim was arrived at, for the label in front of it.
+CLAIM_LABEL = {"factual": EXTRACTED, "calculated": CALCULATED,
+               "quoted": CALCULATED, "drafted": DRAFT}
 
 
 @dataclass
@@ -105,6 +113,7 @@ _WATERMARK = (
 class ICNote:
     def __init__(self, appraisal: Appraisal, *, version: int = 1,
                  narrative: dict[str, str] | None = None,
+                 ledger=None,
                  exception_counts: dict[str, int] | None = None,
                  documents: list[dict] | None = None,
                  reviewer: str = "Reviewer", stamp: dict | None = None):
@@ -113,6 +122,7 @@ class ICNote:
         self.final = self.stamp.get("status") == "approved"
         self.version = version
         self.narrative = narrative or {}
+        self.ledger = ledger
         self.exception_counts = exception_counts or {}
         self.documents = documents or []
         self.reviewer = reviewer
@@ -465,23 +475,68 @@ class ICNote:
     def _narrative(self) -> None:
         self._heading("7. Narrative sections")
         self._para(
-            "The sections below are the only part of this note a language "
-            "model is permitted to write, and it writes prose only. No figure, "
-            "conclusion or compliance view in this document comes from them.",
+            "Every sentence below is a claim bound to the evidence it rests "
+            "on. A figure in a sentence must be one of the figures that "
+            "sentence cites; one that is not stops the sentence from being "
+            "printed at all, and it appears in the exception report instead. "
+            "That rule is applied to sentences this system composed and to "
+            "sentences a language model wrote, in the same way.",
             italic=True, colour=GREY, size=9)
-        for key, title in NARRATIVE_SECTIONS:
-            self._heading(f"7.{NARRATIVE_SECTIONS.index((key, title)) + 1} {title}",
-                          2)
-            text = (self.narrative.get(key) or "").strip()
-            if text:
-                self._labelled(DRAFT, text)
+
+        for index, (key, title) in enumerate(NARRATIVE_SECTIONS, start=1):
+            self._heading(f"7.{index} {title}", 2)
+            written = self._claims_for(key)
+            prose = (self.narrative.get(key) or "").strip()
+            if not written and not prose:
+                self._para(
+                    "Nothing in this run supports a sentence here. The section "
+                    "is left for an analyst rather than filled with text the "
+                    "system cannot source.", italic=True, colour=GREY)
+                continue
+            for claim in written:
+                seen: list[int] = []
+                for key in claim.evidence:
+                    fact = self.ap.fact(key)
+                    if fact is None:
+                        continue
+                    ref = self.sources.ref(fact)
+                    if ref not in seen:
+                        seen.append(ref)
+                marks = "".join(f" [{ref}]" for ref in seen)
+                self._labelled(CLAIM_LABEL.get(claim.kind, EXTRACTED),
+                               f"{claim.text}{marks}")
+            if prose and not self._ledger_read(key):
+                # Prose the ledger never saw, because the caller passed a
+                # ledger of its own. It is still a model's words, and it is
+                # labelled as such -- but prose the ledger *did* read and
+                # block must never appear here by this route.
+                self._labelled(DRAFT, prose)
+            if prose:
                 self._para("Requires analyst review before circulation.",
                            italic=True, colour=AMBER, size=9)
-            else:
-                self._para(
-                    "No draft was generated for this section in this run. It is "
-                    "left for an analyst rather than filled with text the "
-                    "system cannot source.", italic=True, colour=GREY)
+
+        blocked = list(getattr(self.ledger, "blocked", []) or [])
+        if blocked:
+            self._para(
+                f"{len(blocked)} proposed sentence(s) were withheld from the "
+                f"sections above because a figure in them could not be traced "
+                f"to the evidence cited. Each is listed in the exception "
+                f"report.", italic=True, colour=AMBER, size=9)
+
+    def _claims_for(self, section: str) -> list:
+        if self.ledger is None:
+            return []
+        return self.ledger.section(section)
+
+    def _ledger_read(self, section: str) -> bool:
+        """Did the ledger consider a model's prose for this section?
+
+        If it did, whatever it blocked stays blocked. Printing the raw
+        paragraph as a fallback would hand back the sentence the check had
+        just stopped.
+        """
+        claims_ = getattr(self.ledger, "claims", []) or []
+        return any(c.section == section and c.kind == "drafted" for c in claims_)
 
     def _compliance(self) -> None:
         self._heading("8. Investment policy compliance")
@@ -642,10 +697,18 @@ class ICNote:
 
 
 def generate(appraisal: Appraisal, path: str | Path, *, version: int = 1,
-             narrative: dict[str, str] | None = None,
+             narrative: dict[str, str] | None = None, ledger=None,
              exception_counts: dict[str, int] | None = None,
              documents: list[dict] | None = None,
              reviewer: str = "Reviewer", stamp: dict | None = None) -> Path:
+    """Write the note. Without a ledger, one is built from the appraisal.
+
+    The sections are then the claims this case supports, which is the
+    behaviour every caller wants; passing one in is for a caller that has
+    already built it and wants the same object in the exception report.
+    """
+    if ledger is None:
+        ledger = claims.build(appraisal, narrative)
     return ICNote(appraisal, version=version, narrative=narrative,
-                  exception_counts=exception_counts, documents=documents,
-                  reviewer=reviewer, stamp=stamp).build(path)
+                  ledger=ledger, exception_counts=exception_counts,
+                  documents=documents, reviewer=reviewer, stamp=stamp).build(path)

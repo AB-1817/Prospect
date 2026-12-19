@@ -113,9 +113,30 @@ def test_an_ai_draft_is_labelled_and_marked_for_review(appraisal, tmp_path):
     assert "Requires analyst review before circulation." in body
 
 
-def test_a_section_with_no_draft_is_not_filled_with_invention(appraisal, tmp_path):
+def test_a_section_with_nothing_to_say_is_not_filled_with_invention(
+        appraisal, tmp_path):
+    """Sections are written from claims now, so the wording moved with them."""
     body = _text(word_gen.generate(appraisal, tmp_path / "note.docx"))
-    assert "No draft was generated for this section" in body
+    assert "Nothing in this run supports a sentence here" in body
+    assert "left for an analyst" in body
+
+
+def test_a_narrative_section_is_written_from_the_verified_record(
+        appraisal, tmp_path):
+    """The sections used to ship empty. They now carry sourced sentences."""
+    body = _text(word_gen.generate(appraisal, tmp_path / "note.docx"))
+    assert "Tonbo Imaging India Limited" in body
+    assert "12,174,046 equity shares" in body
+
+
+def test_a_sentence_with_an_unsourceable_figure_never_reaches_the_note(
+        appraisal, tmp_path):
+    """The adversarial case, end to end: plausible prose, invented number."""
+    body = _text(word_gen.generate(
+        appraisal, tmp_path / "note.docx",
+        narrative={"risks": "The order book stands at 1,250 crore."}))
+    assert "1,250 crore" not in body
+    assert "withheld from the sections above" in body
 
 
 def test_an_absent_field_is_named_rather_than_omitted(appraisal, tmp_path):
