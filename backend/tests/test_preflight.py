@@ -19,14 +19,14 @@ from backend.config import BASE_DIR
 
 #: Shaped like the real thing, and all invalid: these are not keys.
 PLANTED = [
-    ("Google API key", "GEMINI_API_KEY=AIza" + "0bcdefghij" * 3 + "klmno"),
-    ("Google OAuth/AQ token", "token = 'AQ.Ab8" + "Xy9z" * 10 + "'"),
-    ("Groq API key", "GROQ_API_KEY=gsk_" + "a1B2c3D4e5" * 4 + "fghij"),
-    ("OpenAI API key", "key: sk-" + "AbCdEf0123" * 4),
-    ("AWS access key id", "aws = AKIAIOSFODNN7EXAMPLE"),
-    ("private key block", "-----BEGIN RSA PRIVATE KEY-----"),
+    ("Google API key", "GEMINI_API_KEY=AIza" + "0bcdefghij" * 3 + "klmno"),  # preflight: example
+    ("Google OAuth/AQ token", "token = 'AQ.Ab8" + "Xy9z" * 10 + "'"),  # preflight: example
+    ("Groq API key", "GROQ_API_KEY=gsk_" + "a1B2c3D4e5" * 4 + "fghij"),  # preflight: example
+    ("OpenAI API key", "key: sk-" + "AbCdEf0123" * 4),  # preflight: example
+    ("AWS access key id", "aws = AKIAIOSFODNN7EXAMPLE"),  # preflight: example
+    ("private key block", "-----BEGIN RSA PRIVATE" + " KEY-----"),  # preflight: example
     ("Postgres URI with a password",
-     "DATABASE_URL=postgresql+psycopg2://admin:hunter2secret@db.example.com:5432/x"),
+     "DATABASE_URL=postgresql+psycopg2://admin:hunter2secret@db.example.com:5432/x"),  # preflight: example
 ]
 
 
@@ -49,11 +49,25 @@ def test_the_scanner_leaves_ordinary_text_alone(text):
     assert not [n for n, p in preflight.SECRETS if re.search(p, text)], text
 
 
+def test_the_marker_only_exempts_its_own_line(tmp_path):
+    """A file documenting a key shape is still read for the rest of it."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    (repo / "notes.md").write_text(
+        "a groq key looks like gsk_" + "a1B2c3D4e5" * 4 + "  <!-- preflight: example -->\n"
+        "AKIAIOSFODNN7EXAMPLE\n", encoding="utf-8")  # preflight: example
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+
+    failures = preflight.scan_secrets(repo).failures
+    assert len(failures) == 1 and "AWS" in failures[0]
+
+
 def test_a_planted_key_in_a_tracked_file_is_caught(tmp_path, monkeypatch):
     repo = tmp_path / "repo"
     (repo / "backend").mkdir(parents=True)
     (repo / "backend" / "settings.py").write_text(
-        "GROQ_API_KEY = 'gsk_" + "a1B2c3D4e5" * 4 + "fghij'\n", encoding="utf-8")
+        "GROQ_API_KEY = 'gsk_" + "a1B2c3D4e5" * 4 + "fghij'\n", encoding="utf-8")  # preflight: example
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
 
@@ -68,7 +82,7 @@ def test_an_untracked_file_is_not_scanned(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-    (repo / ".env").write_text("GROQ_API_KEY=gsk_" + "a1B2c3D4e5" * 4,
+    (repo / ".env").write_text("GROQ_API_KEY=gsk_" + "a1B2c3D4e5" * 4,  # preflight: example
                                encoding="utf-8")
     assert preflight.scan_secrets(repo).ok
 

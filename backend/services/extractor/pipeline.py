@@ -228,7 +228,21 @@ class ExtractionPipeline:
 
         if second is not None:
             reader = getattr(self.llm, "second", None) or self.llm
-            gate.second_reader = reader.model
+            comparable = (_num(_figure_in(second.value)) is not None
+                          if spec.is_numeric else bool(second.value))
+            if second.found and comparable:
+                gate.second_reader = reader.model
+            elif second.found:
+                gate.advisories.append(
+                    f"{reader.model} read the same pages and answered "
+                    f"{second.value!r}, which carries no figure to compare. The "
+                    f"reading below was proved against the page and stands, but "
+                    f"it is not corroborated.")
+            else:
+                gate.advisories.append(
+                    f"{reader.model} read the same pages and found no value for "
+                    f"this field. The reading below was proved against the page "
+                    f"and stands, but it is not corroborated.")
         self._store_verified(spec, document, extraction, gate)
         if gate.ambiguous_row:
             self._exception(
@@ -245,12 +259,22 @@ class ExtractionPipeline:
                      report: PassReport) -> tuple[Extraction | None, str | None]:
         """Read a critical field a second time and compare the two readings.
 
-        Returns the second reading and, if the two disagree, the sentence
-        that explains why the field is being held.
+        Returns the second reading and, if the two contradict each other, the
+        sentence that explains why the field is being held.
 
         Only readers that can answer independently are asked twice. Reading a
         fixed source a second time returns the first answer and would dress a
         single reading up as two agreeing ones.
+
+        A second reader that finds *nothing* is not a contradiction. The
+        first reading has already been proved against the page: the sentence
+        was found there, the figure was inside it, and the page's own
+        headings placed it in the right cell. A reader that missed it has
+        produced no evidence against any of that. Holding the field in that
+        case threw away ten correct readings in the December measurement and
+        protected nobody, so it is now recorded as "not corroborated" and the
+        proven reading stands. A second reader that returns a *different*
+        value is a real contradiction and still holds the field.
         """
         reread = prompt + (
             "\n\nRead the pages again from the beginning and report what you "
@@ -267,13 +291,20 @@ class ExtractionPipeline:
         other = reply.extraction
 
         if not other.found:
-            return other, (
-                f"the first reading found {spec.label} but a second reading of the "
-                f"same pages did not; the field is held rather than trusted"
-            )
+            return other, None      # no evidence against a proven reading
 
+        # The re-read is narrowed exactly as the first reading was. A
+        # second reader that answers "Up to 12,174,046 Equity Shares" has
+        # read the same figure, and comparing its sentence against the first
+        # reader's number would report a contradiction that is not there.
         a = _num(first.value) if spec.is_numeric else first.value
-        b = _num(other.value) if spec.is_numeric else other.value
+        b = (_num(_figure_in(other.value)) if spec.is_numeric
+             else other.value)
+        if spec.is_numeric and b is None:
+            # It answered, but not with a figure this field can be compared
+            # against. That is not evidence against a reading the page has
+            # already proved, so the reading stands, uncorroborated.
+            return other, None
         agrees, why = second_pass_agrees(a, b)
         if agrees:
             return other, None

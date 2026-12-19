@@ -54,6 +54,9 @@ class GateResult:
     cell: dict | None = None
     #: The model that read the field again and agreed, when one did.
     second_reader: str | None = None
+    #: Set when the reported value was a phrase or a whole table row and the
+    #: page proved exactly one figure inside it.
+    narrowed_from: str | None = None
 
     @property
     def failed_check(self) -> str | None:
@@ -83,10 +86,107 @@ class GateResult:
             "advisories": self.advisories,
             "cell": self.cell,
             "second_reader": self.second_reader,
+            "narrowed_from": self.narrowed_from,
         }
 
 
 def verify(
+    spec: FieldSpec,
+    extraction: Extraction,
+    doc: ParsedDocument,
+    routed_pages: list[int],
+    page_labels: dict[int, int],
+    printed_to_pdf: dict[int, int],
+) -> GateResult:
+    """Check the claim, and if the value is a phrase, let the page narrow it.
+
+    A reader asked for one figure sometimes answers with the line it read:
+    "57,282,100 Equity Shares bearing face value of Rs. 2 each", or a whole
+    table row. The figure is in there, correctly, but the claim as written
+    cannot be checked against the page.
+
+    Rather than refuse, each number inside the phrase is put through the
+    entire gate on its own. One is accepted only when **exactly one**
+    survives: the sentence on the page, the figure inside it, the row naming
+    this line item and the column heading naming this period. Where two
+    survive, the page has not settled which was meant and the field is
+    refused as before. Nothing here relaxes a check; the page still decides,
+    and the original wording is kept on the record.
+    """
+    first = _verify_once(spec, extraction, doc, routed_pages, page_labels,
+                         printed_to_pdf)
+    if first.passed or not spec.is_numeric or not extraction.found:
+        return first
+
+    candidates = _candidates(extraction.value)
+    if len(candidates) < 2:
+        return first
+
+    candidates = [c for c in candidates
+                  if not _denominated_wrongly(spec, c, extraction.quote)]
+    survived = []
+    for candidate in candidates:
+        attempt = _verify_once(spec, extraction.model_copy(
+            update={"value": candidate}), doc, routed_pages, page_labels,
+            printed_to_pdf)
+        if attempt.passed:
+            survived.append((candidate, attempt))
+
+    if len(survived) != 1:
+        if len(survived) > 1:
+            first.advisories.append(
+                f"{len(survived)} of the figures in {extraction.value!r} fit "
+                f"this field, so the page does not settle which was meant")
+        return first
+
+    value, result = survived[0]
+    result.narrowed_from = extraction.value
+    result.advisories.append(
+        f"the reader answered with {extraction.value!r}; {value} is the only "
+        f"figure in it that the page proves for this field")
+    return result
+
+
+#: Units that count things rather than measure money.
+_COUNTS = {"SHARES", "COUNT"}
+
+#: A rupee mark, in the forms a prospectus prints it.
+_MONEY = r"(?:\u20b9|Rs\.?|INR)\s*"
+
+
+def _denominated_wrongly(spec: FieldSpec, candidate: str, quote: str | None) -> bool:
+    """Is this figure printed as money where a count was asked for?
+
+    "57,282,100 Equity Shares bearing face value of Rs. 2 each" holds two
+    figures, and both sit in a row that names the field. The page settles it
+    anyway: it prints a rupee sign in front of one of them. A share count is
+    not written in rupees, so that candidate is not a reading of this field.
+    """
+    import re as _re
+
+    if (spec.unit or "").upper() not in _COUNTS or not quote:
+        return False
+    plain = candidate.lstrip("-")
+    grouped = _re.escape(plain)
+    loose = r"[,\s]*".join(_re.escape(ch) for ch in plain)
+    return bool(_re.search(rf"{_MONEY}(?:{grouped}|{loose})\b", quote))
+
+
+def _candidates(value: str | None) -> list[str]:
+    """The distinct figures written inside a reported value."""
+    from backend.services.parser.locator import numbers_in
+
+    seen, out = set(), []
+    for number in numbers_in(value or ""):
+        plain = number.lstrip("-")
+        if plain in seen:
+            continue
+        seen.add(plain)
+        out.append(number)
+    return out
+
+
+def _verify_once(
     spec: FieldSpec,
     extraction: Extraction,
     doc: ParsedDocument,

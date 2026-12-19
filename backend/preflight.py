@@ -53,6 +53,12 @@ ALLOWED = {
     ".env.example",                  # empty placeholders
 }
 
+#: A line carrying this marker is not reported. It is for the few places
+#: that have to write a credential's shape -- documentation and the tests
+#: for this scanner -- and it is per line rather than per file, so the rest
+#: of such a file is still read.
+EXEMPT = "preflight: example"
+
 #: Nothing under these may be tracked by git. A name ending in "/" is a
 #: directory; anything else is matched exactly, so .env is caught and
 #: .env.example, which holds only empty placeholders, is not.
@@ -94,13 +100,16 @@ def scan_secrets(root: Path = BASE_DIR) -> Result:
             body = path.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
+        lines = body.splitlines()
         for label, pattern in SECRETS:
-            found = re.search(pattern, body)
-            if found:
-                line = body[:found.start()].count("\n") + 1
+            for found in re.finditer(pattern, body):
+                at = body[:found.start()].count("\n")
+                if EXEMPT in lines[at]:
+                    continue
                 result.failures.append(
-                    f"{name}:{line} looks like a {label}. Rotate it, then take "
-                    f"it out of the file and out of the history.")
+                    f"{name}:{at + 1} looks like a {label}. Rotate it, then "
+                    f"take it out of the file and out of the history.")
+                break
     result.notes.append(f"{len(tracked_files(root))} tracked files scanned for "
                         f"{len(SECRETS)} kinds of credential")
     return result
