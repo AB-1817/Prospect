@@ -632,7 +632,7 @@ fields:
     group: anchor
     type: number
     unit: SHARES
-    row_terms: ["anchor"]
+    row_terms: ["total", "anchor"]
     criticality: critical
     second_pass: true
     source: anchor

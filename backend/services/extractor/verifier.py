@@ -150,26 +150,36 @@ def verify(
 #: Units that count things rather than measure money.
 _COUNTS = {"SHARES", "COUNT"}
 
+#: Units that are an amount of money.
+_MONEY_UNITS = {"INR", "INR_MILLION", "INR_CRORE", "INR_LAKH"}
+
 #: A rupee mark, in the forms a prospectus prints it.
 _MONEY = r"(?:\u20b9|Rs\.?|INR)\s*"
 
 
 def _denominated_wrongly(spec: FieldSpec, candidate: str, quote: str | None) -> bool:
-    """Is this figure printed as money where a count was asked for?
+    """Is this figure printed in units this field is not measured in?
 
     "57,282,100 Equity Shares bearing face value of Rs. 2 each" holds two
     figures, and both sit in a row that names the field. The page settles it
-    anyway: it prints a rupee sign in front of one of them. A share count is
-    not written in rupees, so that candidate is not a reading of this field.
+    anyway: it prints a rupee sign in front of one of them, and a share count
+    is not written in rupees. The same works the other way round -- a figure
+    printed with a per-cent sign after it is not an amount of money.
     """
     import re as _re
 
-    if (spec.unit or "").upper() not in _COUNTS or not quote:
+    unit = (spec.unit or "").upper()
+    if not quote or unit not in _COUNTS | _MONEY_UNITS:
         return False
     plain = candidate.lstrip("-")
     grouped = _re.escape(plain)
     loose = r"[,\s]*".join(_re.escape(ch) for ch in plain)
-    return bool(_re.search(rf"{_MONEY}(?:{grouped}|{loose})\b", quote))
+    number = f"(?:{grouped}|{loose})"
+    if unit in _COUNTS:
+        return bool(_re.search(rf"{_MONEY}{number}\b", quote))
+    # The mirror of the same rule: a figure the page prints with a per-cent
+    # sign after it is a share of something, not an amount of money.
+    return bool(_re.search(rf"{number}\s*%", quote))
 
 
 def _candidates(value: str | None) -> list[str]:

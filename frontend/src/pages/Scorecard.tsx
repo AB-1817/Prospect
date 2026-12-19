@@ -134,6 +134,29 @@ function Measured({ result }: { result: Evaluation }) {
           <li className="text-assumed">The live model has not been measured on this machine.</li>
         )}
       </ul>
+      {live?.where_it_was_lost && (
+        <div className="border-t border-slate-150 px-4 py-3">
+          <p className="text-[11px] font-semibold text-ink">Where each reading was lost</p>
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            A router miss and a refusal by the cell proof need completely different
+            work, so they are counted apart rather than together as &ldquo;failures&rdquo;.
+          </p>
+          <ul className="mt-2 space-y-1 text-[11px]">
+            {Object.entries(live.where_it_was_lost.counts).map(([stage, count]) => (
+              <li key={stage} className="flex gap-3">
+                <span className="w-40 shrink-0 font-mono text-slate-600">{stage}</span>
+                <span className="w-8 shrink-0 text-right tabular-nums font-semibold">
+                  {count}
+                </span>
+                <span className="text-slate-600">
+                  {live.where_it_was_lost.advice[stage] ?? "cleared every check"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {live && (
         <details className="border-t border-slate-150 px-4 py-2 text-[11px]">
           <summary className="cursor-pointer text-slate-600">Every field</summary>
@@ -144,6 +167,7 @@ function Measured({ result }: { result: Evaluation }) {
                   <td className="py-1 pr-3 font-mono">{r.key}</td>
                   <td className="py-1 pr-3 text-slate-500">{r.model ?? "—"}</td>
                   <td className="py-1 pr-3">{r.outcome.replace("_", " ")}</td>
+                  <td className="py-1 pr-3 font-mono text-slate-500">{r.stage}</td>
                   <td className="py-1 pr-3">read {r.read ?? "nothing"}</td>
                   <td className="py-1">expected {r.expected}</td>
                 </tr>

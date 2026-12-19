@@ -773,3 +773,111 @@ def test_a_resting_provider_still_serves_what_it_already_read():
     assert reply.extraction.value == "700"
     assert chain.model == "spent-model"
     assert backup.asked == 1, "the backup should not be asked for what is cached"
+
+
+def _rhp_or_skip():
+    """The real prospectus, or a skip when the package is not here."""
+    from pathlib import Path
+
+    from backend.config import settings
+
+    found = sorted(Path(settings.sources_dir).rglob("*RHP.pdf"))
+    if not found:
+        pytest.skip("the supplied prospectus is not on this machine")
+    return load(str(found[0]))
+
+
+class TestWhatTheGateMayNarrow:
+    """A reader that answers with a line, where a figure was asked for.
+
+    Every figure inside the answer goes through the whole gate on its own,
+    and one is taken only when exactly one survives. None of this relaxes a
+    check: the page still has to prove the row, the column and the period.
+    """
+
+    def _spec(self, key):
+        return load_catalogue().by_key(key)
+
+    def test_a_money_mark_rules_a_candidate_out_of_a_count(self):
+        from backend.services.extractor.verifier import _denominated_wrongly
+
+        quote = "57,282,100 Equity Shares bearing face value \u20b92 each"
+        spec = self._spec("post_issue_shares")
+        assert _denominated_wrongly(spec, "2", quote), (
+            "a share count is not printed with a rupee sign in front of it")
+        assert not _denominated_wrongly(spec, "57282100", quote)
+
+    def test_a_per_cent_mark_rules_a_candidate_out_of_an_amount(self):
+        from backend.services.extractor.verifier import _denominated_wrongly
+
+        quote = "TOTAL | 36,48,013 | 100.00% | 2,55,36,09,100.00"
+        spec = self._spec("anchor_total_value")
+        assert _denominated_wrongly(spec, "100.00", quote)
+        assert not _denominated_wrongly(spec, "2553609100.00", quote)
+
+    def test_a_count_field_is_untouched_by_the_per_cent_rule(self):
+        from backend.services.extractor.verifier import _denominated_wrongly
+
+        spec = self._spec("anchor_total_shares")
+        assert not _denominated_wrongly(spec, "3648013",
+                                        "TOTAL | 36,48,013 | 100.00%")
+
+    def test_the_figures_inside_a_phrase_are_listed_once_each(self):
+        from backend.services.extractor.verifier import _candidates
+
+        assert _candidates("a) Bank Guarantees | 789.34 | 687.12 | 468.60") == [
+            "789.34", "687.12", "468.60"]
+
+    def test_a_whole_row_is_narrowed_to_the_figure_the_page_proves(self):
+        """The FY2026 column settles which of four figures was meant."""
+        doc = _rhp_or_skip()
+        labels = build_page_labels(doc)
+        spec = self._spec("contingent_liabilities_fy26")
+        row = "a) Bank Guarantees | 789.34 | 687.12 | 468.60 | 426.77"
+        gate = verify(spec, Extraction(found=True, value=row, unit="INR_MILLION",
+                                       period="FY2026", page=379, quote=row,
+                                       confidence=1.0),
+                      doc, list(range(1, doc.page_count + 1)), labels,
+                      invert_labels(labels))
+        assert gate.passed, gate.reason
+        assert str(gate.canonical_value) == "68.712"
+        assert gate.narrowed_from == row, "the original wording stays on the record"
+        assert any("only figure" in a for a in gate.advisories)
+
+
+class TestACaptionMayNameTheRow:
+    """A total or a date names nothing by itself; the table's caption does."""
+
+    def test_a_date_row_under_a_named_table_is_accepted(self):
+        doc = _rhp_or_skip()
+        labels = build_page_labels(doc)
+        gate = verify(load_catalogue().by_key("nav_per_share_fy26"),
+                      Extraction(found=True, value="96.57", unit="INR",
+                                 period="FY2026", page=140,
+                                 quote="As on March 31, 2026 | 96.57",
+                                 confidence=1.0),
+                      doc, list(range(1, doc.page_count + 1)), labels,
+                      invert_labels(labels))
+        assert gate.passed, gate.reason
+
+    def test_an_ordinary_row_still_has_to_name_itself(self):
+        """The caption is not a pass for every row in the table."""
+        from backend.services.extractor import cellproof
+
+        spec = load_catalogue().by_key("nav_per_share_fy26")
+        caption = "Reconciliation of Net Worth to Net Asset Value per Equity Share"
+        assert cellproof._line_item(
+            spec, "As on March 31, 2026", "As on March 31, 2026 96.57",
+            caption) is None
+        refused = cellproof._line_item(
+            spec, "Number of Equity Shares at the end of the year",
+            "Number of Equity Shares at the end of the year 57,282,100", caption)
+        assert refused and "does not name" in refused
+
+    def test_a_caption_that_does_not_name_the_field_is_no_help(self):
+        from backend.services.extractor import cellproof
+
+        spec = load_catalogue().by_key("nav_per_share_fy26")
+        refused = cellproof._line_item(
+            spec, "TOTAL", "TOTAL 96.57", "Allocation to Anchor Investors")
+        assert refused and "does not name" in refused
