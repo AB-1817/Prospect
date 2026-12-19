@@ -249,12 +249,21 @@ def main(argv: list[str] | None = None) -> int:
         print(f"No documents under {settings.sources_dir}; nothing to measure.")
         return 2
 
+    from backend.services.extractor import routing_eval
+
     body = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
+    routing = routing_eval.run()
     body.update({
+        "routing": {k: v for k, v in routing.items() if k != "placements"},
         "measured_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "answer_key": load_gold_set().summary(), "issuers": 1,
         "gate": gate_only()})
     g = body["gate"]
+    r = body["routing"]["overall"]
+    if r.get("fields"):
+        print(f"router: the answer page is among the six shown for "
+              f"{r['hit@6']:.0%} of {r['fields']} annotated fields "
+              f"(hit@1 {r['hit@1']:.0%}, MRR {r['mrr']:.2f})")
     print(f"gate: {g['annotations_passed']} annotated readings accepted, "
           f"{len(g['annotations_refused'])} refused; "
           f"{g['wrong_figures_accepted']} of {g['wrong_figures_offered']} wrong "

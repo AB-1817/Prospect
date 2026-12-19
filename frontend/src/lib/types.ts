@@ -501,6 +501,15 @@ export interface Timeline {
 
 export interface Evaluation {
   measured: boolean;
+  routing?: {
+    overall: {
+      fields: number;
+      "hit@1": number;
+      "hit@6": number;
+      mrr: number;
+      never_routed: string[];
+    };
+  };
   note?: string;
   measured_at?: string;
   issuers?: number;

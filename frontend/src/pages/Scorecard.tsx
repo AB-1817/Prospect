@@ -106,6 +106,16 @@ function Measured({ result }: { result: Evaluation }) {
           neighbouring figures were accepted, and {gate.annotations_passed} hand-read figures
           passed.
         </li>
+        {result.routing?.overall?.fields ? (
+          <li>
+            Routing, measured without a model: the page holding the answer is among
+            the six shown for{" "}
+            {(result.routing.overall["hit@6"] * 100).toFixed(0)}% of{" "}
+            {result.routing.overall.fields} annotated fields, and ranked first for{" "}
+            {(result.routing.overall["hit@1"] * 100).toFixed(0)}% (MRR{" "}
+            {result.routing.overall.mrr.toFixed(2)}).
+          </li>
+        ) : null}
         {live ? (
           <>
             <li>
