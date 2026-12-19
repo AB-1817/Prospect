@@ -1,13 +1,19 @@
-"""Which model reads the pages, and the adapter for Groq.
+"""Which model reads the pages, the adapter for Groq, and the fallback.
 
 The rest of the system sees one interface: `extract(prompt)` returning a
 claim that the gate then tries to break. Swapping the provider changes who
 proposes a value and nothing about how it is checked.
 
-Groq serves open models. Two different ones are used: the first reads every
-field and the second re-reads the critical ones. Two models from different
-makers agreeing is better evidence than one model asked twice at temperature
-zero, which mostly repeats itself.
+Gemini reads first when it has a key, with Groq's open models behind it. A
+hosted model has quiet days -- a retired model id, a spent daily allowance, a
+dropped connection -- and an appraisal should not stop for one. What must not
+happen is the record going vague about it, so the model that actually
+answered is stored on every field.
+
+Critical fields are read a second time, and the second reader is from the
+other maker wherever both are configured. Two models from different makers
+agreeing is better evidence than one model asked twice at temperature zero,
+which mostly repeats itself.
 """
 
 from __future__ import annotations
@@ -58,6 +64,7 @@ class GroqExtractor(GeminiExtractor):
     #: allows is refused outright rather than throttled, which would leave
     #: every critical field with no second reading at all.
     max_reply_tokens = 1500
+    cache_suffix = _SHAPE
 
     _pause_until: dict[str, float] = {}
     _lock = threading.Lock()
@@ -76,7 +83,7 @@ class GroqExtractor(GeminiExtractor):
 
     def extract(self, prompt: str, temperature: float = 0.0, attempts: int = 4,
                 key: str | None = None, document: str = "") -> LlmReply:
-        cache_key = self._cache_key(prompt + _SHAPE, temperature)
+        cache_key = self._cache_key(prompt + self.cache_suffix, temperature)
         if self.use_cache:
             hit = self._read_cache(cache_key)
             if hit is not None:
@@ -178,7 +185,98 @@ def _tidy(data: dict) -> dict:
     return data
 
 
+#: A provider that says its allowance is spent is not asked again for this
+#: long. Retrying it on every field turns a 46-field run into a quarter of an
+#: hour of backoff for nothing.
+QUOTA_COOLDOWN = 15 * 60
+
+#: What a provider says when the answer is "not now, and not in a second".
+_SPENT = ("resource_exhausted", "quota", "rate limit", "429",
+          "too many requests")
+
+
+def _allowance_spent(exc: Exception) -> bool:
+    text = str(exc).lower()
+    return any(phrase in text for phrase in _SPENT)
+
+
+class FallbackExtractor:
+    """One reader with another behind it, and no doubt about which answered.
+
+    `model` always names the reader that answered the most recent call, so
+    the field rows written straight after an extraction carry the truth
+    rather than the name of whoever was asked first.
+    """
+
+    remote = True
+    supports_second_pass = True
+
+    def __init__(self, primary, backup):
+        self.primary = primary
+        self.backup = backup
+        self.model = primary.model
+        self.second = primary.second or backup.second
+        self.failures: list[str] = []
+        self._resting_until = 0.0
+        # The prompt is built once, so it has to fit whichever reader takes
+        # it. The smaller allowance wins.
+        limits = [r.max_prompt_chars for r in (primary, backup)
+                  if r.max_prompt_chars]
+        self.max_prompt_chars = min(limits) if limits else None
+
+    @property
+    def available(self) -> bool:
+        return self.primary.available or self.backup.available
+
+    @property
+    def resting(self) -> bool:
+        """Is the first reader sitting out, having said it has nothing left?"""
+        return time.monotonic() < self._resting_until
+
+    def extract(self, prompt: str, temperature: float = 0.0, attempts: int = 4,
+                key: str | None = None, document: str = "") -> LlmReply:
+        if self.resting and self.backup.available:
+            # Resting means "do not call out again", not "forget what you
+            # already read".
+            reply = (self.primary.cached_reply(prompt, temperature)
+                     or self.backup.extract(prompt, temperature, attempts,
+                                            key=key, document=document))
+            self.model = reply.model
+            return reply
+        try:
+            reply = self.primary.extract(prompt, temperature, attempts, key=key,
+                                         document=document)
+        except Exception as exc:  # noqa: BLE001 - every provider fails differently
+            if not self.backup.available:
+                raise
+            spent = _allowance_spent(exc)
+            note = (f"{self.primary.model} could not answer"
+                    f"{' (its allowance is spent)' if spent else f' ({exc})'}; "
+                    f"{self.backup.model} was asked instead")
+            if spent:
+                # Said once per run, not once per field.
+                self._resting_until = time.monotonic() + QUOTA_COOLDOWN
+            if note not in self.failures:
+                log.warning("%s", note)
+                self.failures.append(note)
+            reply = self.backup.extract(prompt, temperature, attempts, key=key,
+                                        document=document)
+        self.model = reply.model
+        return reply
+
+
 def get_extractor() -> GeminiExtractor:
-    """The configured reader. Groq when it has a key, Gemini otherwise."""
-    groq = GroqExtractor()
-    return groq if groq.available else GeminiExtractor()
+    """The reader this installation uses, with its fallback and second pass.
+
+    Gemini first, Groq behind it, and whichever is configured alone when only
+    one is. With both, the second reading of a critical field comes from the
+    other maker.
+    """
+    gemini, groq = GeminiExtractor(), GroqExtractor()
+    if not gemini.available:
+        return groq
+    gemini.second = (GroqExtractor(second="") if groq.available
+                     else GeminiExtractor(model=settings.gemini_second_model))
+    if not groq.available:
+        return gemini
+    return FallbackExtractor(gemini, groq)

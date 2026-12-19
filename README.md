@@ -171,11 +171,23 @@ labelled **seeded** on every screen, because a benchmark that reads its own
 answer key proves nothing about a model. The scorecard refuses to report an
 extraction accuracy for such a run at all.
 
-With a key the extraction screen reads the routed pages for real. Groq is what
-this prototype was measured with (free, from <https://console.groq.com/keys>):
-`openai/gpt-oss-120b` reads, and `qwen/qwen3.8-27b` reads every critical field
-again, independently. Two passes of one model agreeing proves only that the
-model is consistent. A Gemini key works too; set either in `.env`.
+With a key the extraction screen reads the routed pages for real.
+
+**Gemini reads first** (`gemini-3.8-flash`, free from
+<https://aistudio.google.com/apikey>) and **Groq stands behind it**
+(`openai/gpt-oss-120b`, free from <https://console.groq.com/keys>). A hosted
+model has quiet days — a retired model id, a spent daily allowance, a dropped
+connection — and the appraisal should not stop for one. When the first reader
+cannot answer, the other provider is asked, and the field records the model
+that actually answered rather than the one that was asked first.
+
+Every critical field is read twice. With both keys set the second reading
+comes from the other maker, because two passes of one model agreeing proves
+only that the model is consistent. Either key alone is enough; with Gemini
+alone the second reader is `gemini-3.5-flash`.
+
+Google retires model ids. If extraction starts failing with a 404 that names a
+replacement, put that name in `GEMINI_MODEL` and check `/api/health`.
 
 ### Database
 
@@ -278,27 +290,38 @@ Against the bundled Tonbo package, with the gold set standing in for the model
 
 `python -m backend.evaluate --live` reads every annotated field from the public
 documents with the live model and compares the result with the hand
-annotations. Measured 19 December 2026, on **one issuer**, with
-`openai/gpt-oss-120b`:
+annotations. Measured 20 December 2026, on **one issuer**:
 
 | | |
 |---|---|
 | Fields attempted | 46 |
-| Read correctly **and** accepted by the gate | 22 |
+| Read correctly **and** accepted by the gate | 21 |
 | Accepted but not matching the annotation | 1 |
 | Wrong, and refused by the gate | 10 |
-| **Right, but refused by the gate** | 9 |
+| **Right, but refused by the gate** | 10 |
 | Nothing found | 4 |
+
+Which model answered is recorded per field, and this run was a mixed one:
+`gemini-3.8-flash` answered 5 fields and `openai/gpt-oss-120b` the other 41,
+because the Gemini key's free allowance ran out partway through and the
+fallback took over. The summary reports the split rather than a single model
+name, since claiming one would be false.
 
 Read that table pessimistically, because that is how it is meant to be read.
 Just under half the catalogue comes out usable end to end. Ten wrong readings
 were stopped — including the one this whole system exists for, the model
 offering the FY2025 profit (₹727.57 Mn) and the June-quarter loss where FY2026
-was asked for. Nine correct readings were refused by checks that are too
-strict: a value quoted with its surrounding words (`Up to 14,000 Equity Shares
-of face value of ₹2 each`), a figure in a table whose column heading the page
-prints too far above the row. Those are our defects, not the model's, and they
-cost coverage rather than correctness.
+was asked for. Ten correct readings were refused by checks that are too
+strict: a value quoted with its surrounding words (`Up to 12,174,046 Equity
+Shares of face value of ₹2 each`), a figure in a table whose column heading the
+page prints too far above the row. Those are our defects, not the model's, and
+they cost coverage rather than correctness.
+
+The two readers are not equally good at this. Of the five fields Gemini
+answered before its allowance ran out, two — the employee reservation and the
+registrar — were accepted where Groq's reading of the same field had been
+refused for quoting the whole surrounding phrase. Five fields is a hint about
+quoting style, not a comparison between the models.
 
 The single accepted mismatch is `listing_exchanges`: the model answered
 `BSE Limited ("BSE") and National Stock Exchange of India Limited ("NSE")`
@@ -362,9 +385,10 @@ backend/
     ingest.py                 registry, SHA-256, classification by file name
     parser/                   PyMuPDF text with coordinates, section map,
                               printed-page ↔ PDF-index labelling
-    extractor/                router, model clients (Groq, Gemini), the
-                              verification gate, cell proof, field catalogue,
-                              gold-set annotations
+    extractor/                router, model clients (Gemini, Groq, and the
+                              fallback between them), the verification gate,
+                              cell proof, field catalogue, gold-set
+                              annotations
     engine/                   Decimal calc with lineage, guards, units
     policy/                   rules.yaml + evaluator
     output/                   Excel, Word, exception report, audit export,
@@ -423,9 +447,9 @@ document above PUBLIC raises rather than being handed to a remote model, and
 the live evaluation reports which fields it did not send for that reason.
 
 Third-party components used: FastAPI, SQLAlchemy, Pydantic, PyMuPDF, openpyxl,
-python-docx, python-pptx, PyYAML, rapidfuzz, React, Vite, Tailwind, and a
-hosted model (Groq `openai/gpt-oss-120b` and `qwen/qwen3.8-27b`, or Google
-Gemini) for reading public pages only.
+python-docx, python-pptx, PyYAML, rapidfuzz, React, Vite, Tailwind, and hosted
+models (Google `gemini-3.8-flash`, Groq `openai/gpt-oss-120b` and
+`qwen/qwen3.8-27b`) for reading public pages only.
 
 ---
 

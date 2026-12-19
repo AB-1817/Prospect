@@ -94,9 +94,27 @@ class GeminiExtractor:
             self._client = genai.Client(api_key=self.api_key)
         return self._client
 
+    #: Appended to the prompt before the cache key is taken, for a reader
+    #: that has to spell the contract out in the prompt itself.
+    cache_suffix = ""
+
     def _cache_key(self, prompt: str, temperature: float) -> str:
         blob = f"{self.model}|{temperature}|{SYSTEM_RULES}|{prompt}"
         return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+    def cached_reply(self, prompt: str, temperature: float = 0.0) -> LlmReply | None:
+        """An answer already on disk, or None. Never calls out.
+
+        A reader whose allowance is spent can still serve what it has
+        already answered, and that costs nobody anything.
+        """
+        if not self.use_cache:
+            return None
+        hit = self._read_cache(self._cache_key(prompt + self.cache_suffix,
+                                               temperature))
+        if hit is None:
+            return None
+        return LlmReply(Extraction.model_validate(hit), True, self.model, hit)
 
     def _read_cache(self, key: str) -> dict | None:
         path = CACHE_DIR / f"{key}.json"

@@ -244,7 +244,7 @@
       <div class="step"><div class="s">03 ROUTE</div><h4>2–6 pages per field</h4>
         <p>A section map built from the prospectus's own contents. No vector store.</p></div>
       <div class="step" style="background:#FDF1EA;border-color:#F6D8C4"><div class="s">04 EXTRACT</div><h4>AI only here</h4>
-        <p>Value, unit, period, page and the verbatim sentence. Critical fields read twice, by two models.</p></div>
+        <p>Gemini reads, Groq stands behind it, and the field records which answered. Critical fields read twice, by two makers.</p></div>
       <div class="step"><div class="s">05 VERIFY</div><h4>The gate</h4>
         <p>Quote on page, number in quote, unit, period — and the cell the figure sits in.</p></div>
       <div class="step"><div class="s">06 RECONCILE</div><h4>Conflicts</h4>
@@ -535,24 +535,27 @@
     <div class="row">
       <div class="col card" style="flex:1.1">
         <h3>The live model, field by field</h3>
-        <p class="mute" style="margin-top:-4px">46 annotated fields read from the public documents by
-          <span class="mono">openai/gpt-oss-120b</span>, 19 December 2026</p>
+        <p class="mute" style="margin-top:-4px">46 annotated fields read from the public documents,
+          20 December 2026 — <span class="mono">gemini-3.8-flash</span> answered 5 and
+          <span class="mono">openai/gpt-oss-120b</span> the other 41, after the Gemini allowance ran out
+          and the fallback took over</p>
         <table style="margin-top:12px">
           <tr><td style="width:62%">Read correctly <b>and</b> accepted by the gate</td>
-              <td class="mono" style="font-size:19px"><b>22</b></td><td><span class="tag pass">GOOD</span></td></tr>
+              <td class="mono" style="font-size:19px"><b>21</b></td><td><span class="tag pass">GOOD</span></td></tr>
           <tr><td>Wrong, and refused by the gate</td><td class="mono" style="font-size:19px"><b>10</b></td>
               <td><span class="tag pass">WORKING</span></td></tr>
-          <tr><td><b>Right, but refused by our own checks</b></td><td class="mono" style="font-size:19px"><b>9</b></td>
+          <tr><td><b>Right, but refused by our own checks</b></td><td class="mono" style="font-size:19px"><b>10</b></td>
               <td><span class="tag hold">OUR DEFECT</span></td></tr>
           <tr><td>Nothing found</td><td class="mono" style="font-size:19px"><b>4</b></td><td><span class="tag hold">GAP</span></td></tr>
           <tr><td>Accepted but not matching the annotation</td><td class="mono" style="font-size:19px"><b>1</b></td>
               <td><span class="tag fail">COUNTED AGAINST US</span></td></tr>
         </table>
-        <p style="margin-top:12px">Just under half the catalogue comes out usable end to end. The nine
+        <p style="margin-top:12px">Just under half the catalogue comes out usable end to end. The ten
           false refusals are checks of ours that are too strict — a value quoted with its surrounding
           words, a column heading printed too far above its row. They cost coverage, not correctness.
           The single mismatch is the two exchange names quoted with the prospectus's own abbreviations;
-          we left it counted against us rather than widen the comparison to suit ourselves.</p>
+          we left it counted against us rather than widen the comparison to suit ourselves. Every field
+          records which model answered it, so a mixed run is reported as one.</p>
       </div>
       <div class="col">
         <div class="card dark">

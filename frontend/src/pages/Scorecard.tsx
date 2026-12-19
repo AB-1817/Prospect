@@ -109,9 +109,18 @@ function Measured({ result }: { result: Evaluation }) {
         {live ? (
           <>
             <li>
-              Live model ({live.model}): {live.correct} of {live.fields} fields read correctly
-              and accepted ({live.coverage_pct}%).
+              Live model: {live.correct} of {live.fields} fields read correctly and accepted (
+              {live.coverage_pct}%). Answered by{" "}
+              {Object.entries(live.answered_by ?? { [live.model]: live.fields })
+                .map(([name, count]) => `${name} (${count})`)
+                .join(", ")}
+              .
             </li>
+            {(live.fell_back ?? []).map((note) => (
+              <li key={note} className="text-assumed">
+                {note}
+              </li>
+            ))}
             <li className={live.wrong_accepted ? "text-refused" : "text-calculated"}>
               Wrong values accepted: {live.wrong_accepted}. Wrong values refused:{" "}
               {live.wrong_refused}.
@@ -133,6 +142,7 @@ function Measured({ result }: { result: Evaluation }) {
               {live.rows.map((r) => (
                 <tr key={r.key}>
                   <td className="py-1 pr-3 font-mono">{r.key}</td>
+                  <td className="py-1 pr-3 text-slate-500">{r.model ?? "—"}</td>
                   <td className="py-1 pr-3">{r.outcome.replace("_", " ")}</td>
                   <td className="py-1 pr-3">read {r.read ?? "nothing"}</td>
                   <td className="py-1">expected {r.expected}</td>
