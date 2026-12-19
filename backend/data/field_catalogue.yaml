@@ -1,0 +1,596 @@
+# The field catalogue. Frozen on day 2 of the prototype phase.
+#
+# Each entry says what to look for, where it lives, and what shape the answer
+# must take. Routing uses `sections`: the model sees only those pages.
+#
+# criticality: critical fields block an output when missing; non-critical are
+# reported as gaps. `second_pass: true` means the field is extracted twice and
+# any disagreement is an exception, never an average.
+
+version: "1.0.0"
+frozen_on: "2026-12-11"
+
+groups:
+  issuer:     "Issuer and issue details"
+  financial:  "Restated financial information"
+  valuation:  "Valuation and market data"
+  anchor:     "Anchor allocation"
+  objects:    "Objects of the offer"
+  risk:       "Risk factors"
+  policy:     "Policy and exposure inputs"
+
+# A note on sources.
+#
+# A Red Herring Prospectus does not state the price band, the bid lot, the
+# employee discount or the bid dates. It cannot: those are settled after it is
+# filed, and in the document itself they appear as "[*]". Those fields are
+# routed to the exchange filing, which does state them. Pointing them at the
+# prospectus would not merely fail to find them -- it would put a model in
+# front of a page of placeholders and invite it to read one as a number.
+
+fields:
+
+  # ---------------------------------------------------------------- issuer
+  - key: issuer_name
+    label: Issuer legal name
+    group: issuer
+    type: text
+    criticality: critical
+    source: rhp
+    sections: ["FRONT MATTER", "THE OFFER"]
+    hint: The full legal name of the company making the offer, as on the cover.
+
+  - key: issue_type
+    label: Issue type
+    group: issuer
+    type: text
+    criticality: critical
+    source: rhp
+    sections: ["FRONT MATTER", "THE OFFER"]
+    hint: Fresh issue, offer for sale, or a combination of both.
+
+  - key: offer_for_sale_shares
+    locate: ["the offer", "offer for sale"]
+    label: Offer for sale (equity shares)
+    group: issuer
+    type: number
+    unit: SHARES
+    criticality: critical
+    second_pass: true
+    source: rhp
+    sections: ["THE OFFER", "CAPITAL STRUCTURE"]
+    hint: Number of equity shares offered by selling shareholders.
+
+  - key: fresh_issue_shares
+    label: Fresh issue (equity shares)
+    group: issuer
+    type: number
+    unit: SHARES
+    criticality: non_critical
+    source: rhp
+    sections: ["THE OFFER", "OBJECTS OF THE OFFER"]
+    hint: Number of new shares issued by the company. Zero for a pure OFS.
+
+  - key: price_band_lower
+    locate: ["price range", "price band", "floor price"]
+    label: Price band - floor
+    group: issuer
+    type: number
+    unit: INR
+    criticality: critical
+    second_pass: true
+    source: exchange
+    sections: []
+    # Also printed in the price band advertisements. Read from both so
+    # that the system observes the two sources agreeing rather than
+    # assuming it; a disagreement would withhold the field.
+    corroborate: ["price_band_ad"]
+    hint: Lower end of the price band, rupees per equity share. Settled after the prospectus is filed, so it is read from the exchange filing.
+
+  - key: price_band_upper
+    locate: ["price range", "price band", "cap price"]
+    label: Price band - cap
+    group: issuer
+    type: number
+    unit: INR
+    criticality: critical
+    second_pass: true
+    source: exchange
+    sections: []
+    # Also printed in the price band advertisements. Read from both so
+    # that the system observes the two sources agreeing rather than
+    # assuming it; a disagreement would withhold the field.
+    corroborate: ["price_band_ad"]
+    hint: Upper end of the price band, rupees per equity share. Settled after the prospectus is filed, so it is read from the exchange filing.
+
+  - key: face_value
+    locate: ["face value"]
+    label: Face value per share
+    group: issuer
+    type: number
+    unit: INR
+    criticality: critical
+    source: rhp
+    sections: ["THE OFFER", "CAPITAL STRUCTURE"]
+    # Also printed in the price band advertisements. Read from both so
+    # that the system observes the two sources agreeing rather than
+    # assuming it; a disagreement would withhold the field.
+    corroborate: ["price_band_ad"]
+    hint: Face value of one equity share.
+
+  - key: lot_size
+    locate: ["bid lot", "minimum order quantity"]
+    label: Bid lot size
+    group: issuer
+    type: number
+    unit: SHARES
+    criticality: critical
+    source: exchange
+    sections: []
+    hint: Minimum bid quantity and multiples thereafter.
+
+  - key: pre_issue_shares
+    locate: ["prior to and after the offer", "issued subscribed and paid up"]
+    label: Pre-issue equity shares
+    group: issuer
+    type: number
+    unit: SHARES
+    criticality: critical
+    second_pass: true
+    source: rhp
+    sections: ["THE OFFER", "CAPITAL STRUCTURE"]
+    hint: Issued and paid-up equity shares before the offer.
+
+  - key: post_issue_shares
+    locate: ["post offer", "paid up equity share capital"]
+    label: Post-issue equity shares
+    group: issuer
+    type: number
+    unit: SHARES
+    criticality: critical
+    second_pass: true
+    source: rhp
+    sections: ["THE OFFER", "CAPITAL STRUCTURE"]
+    hint: Total equity shares after the offer. Drives market capitalisation.
+
+  - key: issue_open_date
+    locate: ["issue period", "bid/offer opens"]
+    label: Bid/offer opens on
+    group: issuer
+    type: date
+    criticality: critical
+    source: exchange
+    sections: []
+    hint: Date the subscription opens. The exchange filing states an issue period; the prospectus carries a placeholder.
+
+  - key: issue_close_date
+    locate: ["issue period", "bid/offer closes"]
+    label: Bid/offer closes on
+    group: issuer
+    type: date
+    criticality: critical
+    source: exchange
+    sections: []
+    hint: Date the subscription closes. The exchange filing states an issue period; the prospectus carries a placeholder.
+
+  - key: listing_exchanges
+    label: Listing exchanges
+    group: issuer
+    type: text
+    criticality: non_critical
+    source: rhp
+    sections: ["FRONT MATTER"]
+    hint: Stock exchanges on which the shares will list.
+
+  - key: lead_managers
+    label: Book running lead managers
+    group: issuer
+    type: text
+    criticality: non_critical
+    source: rhp
+    sections: ["FRONT MATTER", "GENERAL INFORMATION"]
+    hint: Names of the book running lead managers to the offer.
+
+  - key: registrar
+    label: Registrar to the offer
+    group: issuer
+    type: text
+    criticality: non_critical
+    source: rhp
+    sections: ["FRONT MATTER", "GENERAL INFORMATION"]
+    hint: Registrar appointed for the offer.
+
+  - key: promoter_names
+    label: Promoters
+    group: issuer
+    type: text
+    criticality: non_critical
+    source: rhp
+    sections: ["CAPITAL STRUCTURE"]
+    hint: Names of the promoters of the company.
+
+  - key: promoter_holding_pre
+    locate: ["promoters and promoter group", "shareholding pattern"]
+    label: Promoter holding, pre-offer
+    group: issuer
+    type: number
+    unit: PERCENT
+    criticality: non_critical
+    source: rhp
+    sections: ["CAPITAL STRUCTURE"]
+    hint: Aggregate promoter and promoter group shareholding before the offer.
+
+  - key: promoter_holding_post
+    locate: ["promoters and promoter group", "shareholding pattern"]
+    label: Promoter holding, post-offer
+    group: issuer
+    type: number
+    unit: PERCENT
+    criticality: critical
+    source: rhp
+    sections: ["CAPITAL STRUCTURE"]
+    hint: Aggregate promoter and promoter group shareholding after the offer.
+
+  - key: qib_portion_pct
+    locate: ["qib portion", "qualified institutional"]
+    label: QIB portion of net offer
+    group: issuer
+    type: number
+    unit: PERCENT
+    criticality: non_critical
+    source: rhp
+    sections: ["THE OFFER"]
+    hint: Share of the net offer reserved for qualified institutional buyers.
+
+  - key: employee_reservation_shares
+    locate: ["employee reservation"]
+    label: Employee reservation
+    group: issuer
+    type: number
+    unit: SHARES
+    criticality: non_critical
+    source: rhp
+    sections: ["THE OFFER"]
+    hint: Shares reserved for eligible employees, if any.
+
+  - key: employee_discount
+    locate: ["discount", "eligible employees"]
+    label: Employee discount per share
+    group: issuer
+    type: number
+    unit: INR
+    criticality: non_critical
+    source: exchange
+    sections: []
+    hint: Discount per share offered to eligible employees, in rupees.
+
+  # ------------------------------------------------------------- financial
+  - key: revenue_fy26
+    locate: ["statement of profit and loss", "revenue from operations"]
+    label: Revenue from operations, FY2026
+    group: financial
+    type: number
+    unit: INR_MILLION
+    period: FY2026
+    criticality: critical
+    second_pass: true
+    source: rhp
+    sections: ["RESTATED", "SUMMARY FINANCIAL INFORMATION", "BASIS FOR OFFER PRICE"]
+    hint: Restated revenue from operations for the year ended March 31, 2026.
+
+  - key: revenue_fy25
+    locate: ["statement of profit and loss", "revenue from operations"]
+    label: Revenue from operations, FY2025
+    group: financial
+    type: number
+    unit: INR_MILLION
+    period: FY2025
+    criticality: critical
+    source: rhp
+    sections: ["RESTATED", "SUMMARY FINANCIAL INFORMATION"]
+    hint: Restated revenue from operations for the year ended March 31, 2025.
+
+  - key: revenue_fy24
+    locate: ["statement of profit and loss", "revenue from operations"]
+    label: Revenue from operations, FY2024
+    group: financial
+    type: number
+    unit: INR_MILLION
+    period: FY2024
+    criticality: critical
+    source: rhp
+    sections: ["RESTATED", "SUMMARY FINANCIAL INFORMATION"]
+    hint: Restated revenue from operations for the year ended March 31, 2024.
+
+  - key: pat_fy26
+    locate: ["statement of profit and loss", "profit for the year"]
+    label: Profit after tax, FY2026
+    group: financial
+    type: number
+    unit: INR_MILLION
+    period: FY2026
+    criticality: critical
+    second_pass: true
+    source: rhp
+    sections: ["RESTATED", "SUMMARY FINANCIAL INFORMATION"]
+    hint: Restated profit for the year ended March 31, 2026.
+
+  - key: pat_fy25
+    locate: ["statement of profit and loss", "profit for the year"]
+    label: Profit after tax, FY2025
+    group: financial
+    type: number
+    unit: INR_MILLION
+    period: FY2025
+    criticality: critical
+    source: rhp
+    sections: ["RESTATED", "SUMMARY FINANCIAL INFORMATION"]
+    hint: Restated profit for the year ended March 31, 2025.
+
+  - key: pat_fy24
+    locate: ["statement of profit and loss", "profit for the year"]
+    label: Profit after tax, FY2024
+    group: financial
+    type: number
+    unit: INR_MILLION
+    period: FY2024
+    criticality: critical
+    source: rhp
+    sections: ["RESTATED", "SUMMARY FINANCIAL INFORMATION"]
+    hint: Restated profit for the year ended March 31, 2024.
+
+  - key: pat_q1fy27
+    locate: ["incurred a loss of", "statement of profit and loss"]
+    label: Profit after tax, three months to June 30 2026
+    group: financial
+    type: number
+    unit: INR_MILLION
+    period: Q1FY2027
+    criticality: non_critical
+    source: rhp
+    sections: ["RISK FACTORS", "RESTATED"]
+    hint: >
+      Restated profit or loss for the three month period ended June 30, 2026.
+      A stub period. Negative if a loss.
+
+  - key: ebitda_fy26
+    locate: ["ebitda"]
+    label: EBITDA, FY2026
+    group: financial
+    type: number
+    unit: INR_MILLION
+    period: FY2026
+    criticality: non_critical
+    source: rhp
+    sections: ["BASIS FOR OFFER PRICE", "MANAGEMENT'S DISCUSSION"]
+    hint: Earnings before interest, tax, depreciation and amortisation for FY2026.
+
+  - key: net_worth_fy26
+    locate: ["reconciliation of net worth", "net worth"]
+    label: Net worth, FY2026
+    group: financial
+    type: number
+    unit: INR_MILLION
+    period: FY2026
+    criticality: critical
+    source: rhp
+    sections: ["DISCUSSION AND ANALYSIS", "RESTATED"]
+    hint: Restated net worth as at March 31, 2026.
+
+  - key: total_debt_fy26
+    locate: ["borrowings", "balance sheet"]
+    label: Total borrowings, FY2026
+    group: financial
+    type: number
+    unit: INR_MILLION
+    period: FY2026
+    criticality: non_critical
+    source: rhp
+    sections: ["RESTATED", "MANAGEMENT'S DISCUSSION"]
+    hint: Current plus non-current borrowings as at March 31, 2026.
+
+  - key: diluted_eps_fy26
+    locate: ["earnings per share", "diluted"]
+    label: Diluted EPS, FY2026
+    group: financial
+    type: number
+    unit: INR
+    period: FY2026
+    criticality: critical
+    second_pass: true
+    source: rhp
+    sections: ["BASIS FOR OFFER PRICE", "RESTATED"]
+    hint: Restated diluted earnings per equity share for FY2026, in rupees.
+
+  - key: basic_eps_fy26
+    locate: ["earnings per share", "basic"]
+    label: Basic EPS, FY2026
+    group: financial
+    type: number
+    unit: INR
+    period: FY2026
+    criticality: non_critical
+    source: rhp
+    sections: ["BASIS FOR OFFER PRICE", "RESTATED"]
+    hint: Restated basic earnings per equity share for FY2026, in rupees.
+
+  - key: nav_per_share_fy26
+    locate: ["net asset value per equity share", "net asset value"]
+    label: Net asset value per share, FY2026
+    group: financial
+    type: number
+    unit: INR
+    period: FY2026
+    criticality: non_critical
+    source: rhp
+    sections: ["DISCUSSION AND ANALYSIS", "BASIS FOR OFFER PRICE"]
+    hint: Net asset value per equity share as at March 31, 2026.
+
+  - key: ronw_fy26
+    locate: ["return on net worth"]
+    label: Return on net worth, FY2026
+    group: financial
+    type: number
+    unit: PERCENT
+    period: FY2026
+    criticality: non_critical
+    source: rhp
+    sections: ["BASIS FOR OFFER PRICE"]
+    hint: Return on net worth for FY2026 as disclosed.
+
+  - key: operating_cash_flow_fy26
+    locate: ["cash flow from operating", "statement of cash flows"]
+    label: Net cash from operating activities, FY2026
+    group: financial
+    type: number
+    unit: INR_MILLION
+    period: FY2026
+    criticality: non_critical
+    source: rhp
+    sections: ["RESTATED"]
+    hint: Net cash generated from operating activities for FY2026.
+
+  - key: contingent_liabilities_fy26
+    locate: ["contingent liabilities"]
+    label: Contingent liabilities, FY2026
+    group: financial
+    type: number
+    unit: INR_MILLION
+    period: FY2026
+    criticality: non_critical
+    source: rhp
+    sections: ["SUMMARY OF CONTINGENT LIABILITIES", "RESTATED"]
+    hint: Aggregate contingent liabilities as at March 31, 2026.
+
+  # ------------------------------------------------------------- valuation
+  - key: pe_upper_disclosed
+    locate: ["p e ratio", "price to earnings"]
+    label: P/E at cap price, as disclosed
+    group: valuation
+    type: number
+    unit: TIMES
+    criticality: non_critical
+    source: rhp
+    sections: ["BASIS FOR OFFER PRICE"]
+    hint: Price to earnings ratio at the upper end of the band, as stated in the RHP.
+
+  - key: peer_average_pe
+    locate: ["industry peer group", "peer group p e"]
+    label: Industry peer group average P/E
+    group: valuation
+    type: number
+    unit: TIMES
+    criticality: non_critical
+    source: rhp
+    sections: ["BASIS FOR OFFER PRICE"]
+    hint: Average price to earnings ratio of the industry peer group disclosed in the RHP.
+
+  - key: weighted_avg_ronw
+    locate: ["weighted average return on net worth"]
+    label: Weighted average return on net worth, three years
+    group: valuation
+    type: number
+    unit: PERCENT
+    criticality: non_critical
+    source: rhp
+    sections: ["BASIS FOR OFFER PRICE"]
+    hint: Weighted average return on net worth for the last three fiscal years.
+
+  # ---------------------------------------------------------------- anchor
+  - key: anchor_total_shares
+    label: Anchor allocation (equity shares)
+    group: anchor
+    type: number
+    unit: SHARES
+    criticality: critical
+    second_pass: true
+    source: anchor
+    sections: []
+    hint: Total equity shares allocated to anchor investors.
+
+  - key: anchor_total_value
+    label: Anchor allocation value
+    group: anchor
+    type: number
+    unit: INR_MILLION
+    criticality: critical
+    second_pass: true
+    source: anchor
+    sections: []
+    hint: Total value allocated to anchor investors.
+
+  - key: anchor_price
+    label: Anchor allocation price per share
+    group: anchor
+    type: number
+    unit: INR
+    criticality: critical
+    source: anchor
+    sections: []
+    hint: Price per equity share at which the anchor allocation was made.
+
+  - key: anchor_mf_share
+    label: Mutual fund share of anchor book
+    group: anchor
+    type: number
+    unit: PERCENT
+    criticality: non_critical
+    source: anchor
+    sections: []
+    hint: Portion of the anchor allocation taken by domestic mutual funds.
+
+  - key: anchor_investor_count
+    label: Number of anchor investors
+    group: anchor
+    type: number
+    unit: COUNT
+    criticality: non_critical
+    source: anchor
+    sections: []
+    hint: Count of distinct anchor investors in the allocation.
+
+  # --------------------------------------------------------------- objects
+  - key: objects_of_offer
+    locate: ["objects of the offer"]
+    label: Objects of the offer
+    group: objects
+    type: text
+    criticality: critical
+    source: rhp
+    sections: ["THE OFFER", "OBJECTS OF THE OFFER"]
+    hint: >
+      Stated use of net proceeds. For a pure offer for sale the company
+      receives no proceeds; say so explicitly if that is the case.
+
+  - key: offer_expenses
+    locate: ["offer expenses", "offer related expenses"]
+    label: Total offer related expenses
+    group: objects
+    type: number
+    unit: INR_MILLION
+    criticality: non_critical
+    source: rhp
+    sections: ["OBJECTS OF THE OFFER"]
+    hint: Estimated total expenses of the offer.
+
+  # ------------------------------------------------------------------ risk
+  - key: top_risk_factors
+    label: Principal risk factors
+    group: risk
+    type: text
+    criticality: non_critical
+    source: rhp
+    sections: ["SECTION II", "RISK FACTORS", "FORWARD-LOOKING"]
+    hint: The first three internal risk factors the issuer lists, summarised in one line each.
+
+  # ---------------------------------------------------------------- policy
+  - key: credit_rating
+    label: Credit rating and outlook
+    group: policy
+    type: text
+    criticality: critical
+    source: rating
+    sections: []
+    hint: >
+      Rating assigned and its outlook, with the rated facility. Quote the
+      rating line exactly as printed.

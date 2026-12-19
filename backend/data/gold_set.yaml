@@ -1,0 +1,613 @@
+# The gold set: every mandatory field as a person read it.
+#
+# Each entry names the printed page and quotes the sentence or table row the
+# value was read from. Page numbers are the ones printed on the page, not the
+# reader's position in the PDF.
+#
+# The file has two uses and one rule.
+#
+#   As a benchmark, it is what the system's readings are scored against.
+#   As a source, it lets the system be demonstrated with no model behind it.
+#   The rule is that it gets no privilege: every entry is put through the
+#   same verification gate a model's answer faces, and an entry whose quote
+#   is not on the page it cites is rejected in the same way.
+#
+# `absent: true` records a field the document genuinely does not state. The
+# note then has to say why. This is not a gap in the annotation -- several of
+# these absences are the most useful facts in the file. A Red Herring
+# Prospectus settles the price band, the bid lot and the allocation split
+# after it is filed, so it prints "[*]" where those figures will go, and a
+# system that treated the placeholder as a missing reading would keep looking
+# for something that is not there.
+
+version: "1.0.0"
+annotated_on: "2026-12-16"
+
+note: >-
+  Read against the documents supplied for the case. Where the figures here
+  disagree with the sample output in the package, the disagreement is real
+  and deliberate: these are what the prospectus states, with the page.
+
+entries:
+
+  # ---------------------------------------------------------------- issuer
+
+  - key: issuer_name
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "Tonbo Imaging India Limited"
+    page: 1
+    quote: "TONBO IMAGING INDIA LIMITED"
+    annotator: hand-annotation
+
+  - key: issue_type
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "100% Book Built Offer"
+    page: 1
+    quote: "100% Book Built Offer"
+    annotator: hand-annotation
+
+  - key: offer_for_sale_shares
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "12,174,046"
+    unit: SHARES
+    page: 84
+    quote: "Up to 12,174,046 Equity Shares of face value of"
+    annotator: hand-annotation
+    note: >-
+      The Offer comprises an Offer for Sale only. The aggregate rupee amount
+      on the same line is printed as "[*]", because it follows the price band.
+
+  - key: fresh_issue_shares
+    document: "Tonbo imaging India limited RHP.pdf"
+    absent: true
+    note: >-
+      Stated, but not as a number. The cover page tabulates the offer under
+      TYPE, FRESH ISSUE SIZE and OFFER FOR SALE SIZE, and prints "Not
+      applicable" in the fresh issue column; printed page 84 adds that "Our
+      Company will not receive any portion of the proceeds from the Offer".
+      So the document is explicit that there is no fresh issue and equally
+      explicit in declining to write it as zero. A numeric field cannot be
+      annotated from the words "Not applicable", and inventing the zero is
+      the kind of small helpfulness this system exists to refuse. A reviewer
+      sets it, and the decision is recorded as theirs.
+
+  - key: face_value
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "2"
+    unit: INR
+    page: 84
+    quote: "Up to 12,174,046 Equity Shares of face value of 2 each"
+    annotator: hand-annotation
+    note: >-
+      The face value is printed in the same line as the offer size. The
+      rupee sign between "of" and "2" is normalised to the word INR before
+      matching, which the fuzzy comparison absorbs.
+
+  - key: pre_issue_shares
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "57,282,100"
+    unit: SHARES
+    page: 84
+    quote: "57,282,100 Equity Shares bearing face value"
+    annotator: hand-annotation
+    note: >-
+      The row is headed "Equity Shares outstanding prior to and after the
+      Offer", which is the prospectus stating in one line that the count does
+      not change. That is the proof the issue is a pure offer for sale.
+
+  - key: post_issue_shares
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "57,282,100"
+    unit: SHARES
+    page: 84
+    quote: "57,282,100 Equity Shares bearing face value"
+    annotator: hand-annotation
+    note: >-
+      Same row as the pre-issue count, and deliberately so: one line states
+      both. Two fields reading one sentence is not a duplication to be
+      cleaned up; it is what the document says.
+
+  - key: promoter_holding_pre
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "18.57"
+    unit: PERCENT
+    page: 124
+    quote: "1,06,42,300 - - 1,06,42,300 18.57"
+    annotator: hand-annotation
+    note: >-
+      From the shareholding pattern: 1,06,42,300 Equity Shares held by the
+      Promoters and Promoter Group, 18.57% of the total as computed under the
+      SCRR. The sample output in the package puts this at 18.58%; the
+      prospectus says 18.57%.
+
+  - key: promoter_holding_post
+    document: "Tonbo imaging India limited RHP.pdf"
+    absent: true
+    note: >-
+      Not stated. The shareholding pattern is as of the date of the
+      prospectus, and the post-offer column is printed as "[*]" because the
+      selling shareholders' individual portions are settled later. A
+      post-issue holding can be worked out once the offer for sale is
+      allocated, but that is a calculation, and it is not this field.
+
+  - key: qib_portion_pct
+    document: "Tonbo imaging India limited RHP.pdf"
+    absent: true
+    note: >-
+      The allocation split is printed as "[*]" throughout "THE OFFER" on
+      printed page 84 -- QIB, anchor, mutual fund, non-institutional and
+      retail portions alike. It is settled after the prospectus is filed.
+
+  - key: employee_reservation_shares
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "14,000"
+    unit: SHARES
+    page: 84
+    quote: "Up to 14,000 Equity Shares of face value of"
+    annotator: hand-annotation
+
+  - key: listing_exchanges
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "BSE Limited and National Stock Exchange of India Limited"
+    page: 2
+    quote: "proposed to be listed on the Stock Exchanges, being BSE Limited"
+    annotator: hand-annotation
+    note: >-
+      Under LISTING on the second page of the front matter. NSE is the
+      designated stock exchange for the purposes of the offer.
+
+  - key: lead_managers
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "JM Financial Limited and IIFL Capital Services Limited"
+    page: 2
+    quote: "BOOK RUNNING LEAD MANAGERS NAME AND LOGO OF THE BOOK RUNNING LEAD MANAGERS"
+    annotator: hand-annotation
+    note: >-
+      The table that follows names JM Financial Limited and IIFL Capital
+      Services Limited, formerly IIFL Securities Limited.
+
+  - key: registrar
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "KFin Technologies Limited"
+    page: 2
+    quote: "KFin Technologies Limited"
+    annotator: hand-annotation
+
+  # ------------------------------------------------- the exchange filing
+
+  - key: price_band_lower
+    document: "Issue Information - NSE India.pdf"
+    value: "665"
+    unit: INR
+    page: 2
+    quote: "Rs. 665 to Rs. 700 per Equity Share"
+    annotator: hand-annotation
+    note: >-
+      From the exchange's issue information page, under "Price Range". The
+      prospectus prints "[*]" here.
+
+  - key: price_band_upper
+    document: "Issue Information - NSE India.pdf"
+    value: "700"
+    unit: INR
+    page: 2
+    quote: "Rs. 665 to Rs. 700 per Equity Share"
+    annotator: hand-annotation
+
+  - key: lot_size
+    document: "Issue Information - NSE India.pdf"
+    value: "21"
+    unit: SHARES
+    page: 2
+    quote: "21 Equity Shares and in multiples thereof"
+    annotator: hand-annotation
+
+  - key: employee_discount
+    document: "Issue Information - NSE India.pdf"
+    value: "65"
+    unit: INR
+    page: 2
+    quote: "Rs. 65 per equity share to Eligible Employees"
+    annotator: hand-annotation
+
+  - key: issue_open_date
+    document: "Issue Information - NSE India.pdf"
+    value: "15-Oct-2026"
+    page: 1
+    quote: "15-Oct-2026 to 19-Oct-2026"
+    annotator: hand-annotation
+    note: The exchange states one issue period covering both dates.
+
+  - key: issue_close_date
+    document: "Issue Information - NSE India.pdf"
+    value: "19-Oct-2026"
+    page: 1
+    quote: "15-Oct-2026 to 19-Oct-2026"
+    annotator: hand-annotation
+
+  # ------------------------------------------------------------ financials
+  #
+  # All from the restated consolidated statements. The columns run, left to
+  # right: the three months ended June 30 2026, then the years ended March 31
+  # of 2026, 2025 and 2024. Reading a figure from the wrong column is the
+  # error these annotations are most useful against, so each quote carries
+  # the whole row and the gate reports that the column is not proven.
+
+  - key: revenue_fy26
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "3,626.48"
+    unit: INR_MILLION
+    period: FY2026
+    page: 329
+    quote: "Revenue from Operations 28 360.08 3,626.48 4,690.80 4,281.89"
+    annotator: hand-annotation
+    note: >-
+      Revenue fell in FY2026: 4,690.80 million in FY2025 against 3,626.48
+      million in FY2026. Any growth figure built on these is negative.
+
+  - key: revenue_fy25
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "4,690.80"
+    unit: INR_MILLION
+    period: FY2025
+    page: 329
+    quote: "Revenue from Operations 28 360.08 3,626.48 4,690.80 4,281.89"
+    annotator: hand-annotation
+
+  - key: revenue_fy24
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "4,281.89"
+    unit: INR_MILLION
+    period: FY2024
+    page: 329
+    quote: "Revenue from Operations 28 360.08 3,626.48 4,690.80 4,281.89"
+    annotator: hand-annotation
+
+  - key: pat_fy26
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "508.80"
+    unit: INR_MILLION
+    period: FY2026
+    page: 329
+    quote: "Restated Profit / Loss for the Period / Year Net of Tax 177.37 508.80 727.57 685.43"
+    annotator: hand-annotation
+
+  - key: pat_fy25
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "727.57"
+    unit: INR_MILLION
+    period: FY2025
+    page: 329
+    quote: "Restated Profit / Loss for the Period / Year Net of Tax 177.37 508.80 727.57 685.43"
+    annotator: hand-annotation
+
+  - key: pat_fy24
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "685.43"
+    unit: INR_MILLION
+    period: FY2024
+    page: 329
+    quote: "Restated Profit / Loss for the Period / Year Net of Tax 177.37 508.80 727.57 685.43"
+    annotator: hand-annotation
+
+  - key: pat_q1fy27
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "-177.37"
+    unit: INR_MILLION
+    period: Q1FY2027
+    page: 23
+    quote: "we have incurred a loss of (177.37) million in the three months"
+    annotator: hand-annotation
+    note: >-
+      Printed as "(177.37)" in the statement, which is a loss. It is
+      annotated from the risk factor on printed page 23, which states it in
+      words -- "we have incurred a loss of Rs (177.37) million in the three
+      months" -- because that sentence names the sign and the period
+      together, where the table row leaves both to the reader.
+
+  - key: net_worth_fy26
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "5,531.59"
+    unit: INR_MILLION
+    period: FY2026
+    page: 428
+    quote: "Net Worth (I) (? million) 5,385.37 5,531.59 4,901.38 2301.30"
+    annotator: hand-annotation
+    note: >-
+      From the reconciliation of net worth to net asset value per share, which
+      is the prospectus's own statement of the figure and agrees with Total
+      Equity on the restated balance sheet. The sample output in the package
+      carries 610.84 crore, which is 6,108.40 million -- a figure that appears
+      nowhere in the prospectus. The difference is not rounding: it is about
+      ten percent of the company's net worth, and it moves price-to-book.
+
+  - key: diluted_eps_fy26
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "8.88"
+    unit: INR
+    period: FY2026
+    page: 139
+    quote: "March 31, 2026 9.19 8.88 3"
+    annotator: hand-annotation
+    note: >-
+      Basic 9.19, diluted 8.88, weight 3. Certified by the statutory auditor.
+
+  - key: basic_eps_fy26
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "9.19"
+    unit: INR
+    period: FY2026
+    page: 139
+    quote: "March 31, 2026 9.19 8.88 3"
+    annotator: hand-annotation
+
+  - key: nav_per_share_fy26
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "96.57"
+    unit: INR
+    period: FY2026
+    page: 428
+    quote: "94.01 96.57 85.57 45.77"
+    annotator: hand-annotation
+    note: >-
+      The net asset value row of the same reconciliation table: 96.57 per
+      share as of March 31 2026, against 94.01 as of June 30 2026. The sample
+      output in the package carries 106.64, which the prospectus does not
+      state anywhere.
+
+  - key: ronw_fy26
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "9.75"
+    unit: PERCENT
+    period: FY2026
+    page: 140
+    quote: "March 31, 2026 9.75 3"
+    annotator: hand-annotation
+    note: >-
+      As disclosed under Return on Net Worth, with a weight of 3. The
+      prospectus's own figure, not one computed from the lines above.
+
+  - key: weighted_avg_ronw
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "20.40"
+    unit: PERCENT
+    page: 140
+    quote: "Weighted Average 20.40"
+    annotator: hand-annotation
+
+  - key: peer_average_pe
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "81.62"
+    unit: TIMES
+    page: 140
+    quote: "Average 81.62"
+    annotator: hand-annotation
+    note: >-
+      The arithmetic average P/E of the peer set, computed on closing prices
+      as of October 7 2026 and certified by the statutory auditor.
+
+  - key: pe_upper_disclosed
+    document: "Tonbo imaging India limited RHP.pdf"
+    absent: true
+    note: >-
+      The prospectus discloses the industry P/E and the peer set, but its own
+      P/E at the offer price is printed as "[*]" -- it cannot be stated
+      before the price band is. The figure is calculated by this system from
+      the price band and the diluted EPS, and is reported as a calculation.
+
+  - key: ebitda_fy26
+    document: "Tonbo imaging India limited RHP.pdf"
+    absent: true
+    note: >-
+      Not presented as a line. The restated statement of profit and loss runs
+      from total income to profit before tax without an EBITDA subtotal, so
+      any figure would be a calculation from the lines above it. The field is
+      left to the calculation engine, which blocks it while depreciation and
+      finance costs are unread.
+
+  - key: total_debt_fy26
+    document: "Tonbo imaging India limited RHP.pdf"
+    absent: true
+    note: >-
+      Borrowings are split across non-current and current lines on the
+      restated balance sheet and are not totalled there. A total is a sum of
+      read figures, not a reading.
+
+  - key: operating_cash_flow_fy26
+    document: "Tonbo imaging India limited RHP.pdf"
+    absent: true
+    note: >-
+      Present in the restated cash flow statement but not annotated in this
+      pass. Recorded as a gap rather than left out, so the benchmark counts
+      it against coverage instead of ignoring it.
+
+  - key: contingent_liabilities_fy26
+    document: "Tonbo imaging India limited RHP.pdf"
+    absent: true
+    note: >-
+      Disclosed in the notes to the restated statements, not annotated in
+      this pass. Recorded as a gap for the same reason.
+
+  # ----------------------------------------------------------------- anchor
+
+  - key: anchor_total_shares
+    document: "Anchor Intimation Letter.pdf"
+    value: "36,48,013"
+    unit: SHARES
+    page: 1
+    quote: "has finalized the allocation of 36,48,013 Equity Shares in aggregate, to Anchor Investors"
+    annotator: hand-annotation
+    note: >-
+      Written in Indian digit grouping. 36,48,013 and 3,648,013 are the same
+      number; the extractor compares them numerically rather than as text.
+
+  - key: anchor_price
+    document: "Anchor Intimation Letter.pdf"
+    value: "700.00"
+    unit: INR
+    page: 1
+    quote: "Anchor Investor Allocation Price of 700.00/- per Equity Share"
+    annotator: hand-annotation
+    note: >-
+      Rs 700.00 per Equity Share, including a share premium of Rs 698.00. The
+      allocation price is at the cap of the band.
+
+  - key: anchor_total_value
+    document: "Anchor Intimation Letter.pdf"
+    value: "2,55,36,09,100.00"
+    unit: INR_UNITS
+    page: 4
+    quote: "TOTAL 36,48,013 100.00% 2,55,36,09,100.00"
+    annotator: hand-annotation
+    note: >-
+      The totals row of the allocation table, in rupees rather than millions:
+      2,55,36,09,100.00, which is 255.36 crore. It is the product of the two
+      lines above it, and the system re-derives it rather than trusting it.
+
+  - key: anchor_mf_share
+    document: "Anchor Intimation Letter.pdf"
+    value: "57.72"
+    unit: PERCENT
+    page: 4
+    quote: "21,05,565 Equity Shares (i.e. 57.72%"
+    annotator: hand-annotation
+    note: >-
+      21,05,565 of the 36,48,013 anchor shares went to 12 domestic mutual
+      funds across 25 schemes.
+
+  - key: anchor_investor_count
+    document: "Anchor Intimation Letter.pdf"
+    absent: true
+    note: >-
+      The letter states no count. Its allocation table runs to 43 numbered
+      rows, the last being Allianz Global Investors Fund, so 43 is arrived at
+      by counting rows -- which is a calculation over the page, not a figure
+      printed on it. It was first annotated as a reading of "43" and the gate
+      rejected it, correctly: no quote can contain a number nobody wrote. It
+      belongs to the calculation engine, which can count the rows and say so.
+
+  # ----------------------------------------------------------------- rating
+
+  - key: credit_rating
+    document: "Rating Rationale.pdf"
+    value: "Crisil BBB+/Stable"
+    page: 1
+    quote: "Crisil BBB+/Stable (Assigned)"
+    annotator: hand-annotation
+    note: >-
+      Assigned to the bank facilities of the company, not to a listed
+      instrument: "Crisil Ratings has assigned its Crisil BBB+/Stable/Crisil
+      A2 ratings to the bank facilities of Tonbo Imaging India Limited". The
+      policy check reads the grade as satisfied and the instrument as not,
+      and returns conditional rather than a pass.
+
+  # --------------------------------------------------------- offer and risk
+
+  - key: objects_of_offer
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "The Company will not receive any proceeds from the Offer"
+    page: 84
+    quote: "Our Company will not receive any portion of the proceeds"
+    annotator: hand-annotation
+    note: >-
+      There are no objects in the usual sense. The whole offer is a sale by
+      existing shareholders, so the proceeds go to them and the section
+      exists to say so.
+
+  - key: offer_expenses
+    document: "Tonbo imaging India limited RHP.pdf"
+    absent: true
+    note: >-
+      Printed as "[*]" in "THE OFFER": the expenses depend on the issue size,
+      which depends on the price band.
+
+  - key: top_risk_factors
+    document: "Tonbo imaging India limited RHP.pdf"
+    absent: true
+    note: >-
+      Not annotated as a single field. The risk factors run to dozens of
+      pages and selecting the top ones is a judgement, not a reading; the
+      system drafts them and marks the draft as requiring review.
+
+  # --- witnesses -------------------------------------------------------
+  #
+  # A witness is a second reading of a field already annotated from its
+  # authoritative source, made from a different document that states the
+  # same thing. These six come from the two price band advertisements,
+  # which are scans: they were read by Tesseract and then by a person
+  # checking what Tesseract produced against the page.
+  #
+  # They exist so that corroboration can be shown with the model switched
+  # off. They are deliberately not scored. Accuracy is agreement per field,
+  # and counting the price band three times because three documents print
+  # it would pad the denominator with the easiest readings in the package.
+  #
+  # The quotes below are what the recognised page actually holds, not what
+  # the newspaper printed. Tesseract has no glyph for the rupee sign in the
+  # English training data and renders it as stray punctuation, differently
+  # in each of the two papers. The figures survive intact, the gate matches
+  # the sentence at 97% and above, and the garbled currency mark is left in
+  # the record rather than tidied away: an annotation should say what was
+  # read, and this is the honest shape of a recognised page.
+
+  - key: price_band_lower
+    corroborates: true
+    document: "TIIL_Price Band Ad_FE_12.10.2026.pdf"
+    page: 1
+    value: "665.00"
+    unit: INR
+    quote: "PRICE BAND: 665.00 TO 700.00 PER EQUITY SHARE"
+    note: >-
+      Financial Express, 12 October 2026. Agrees with the NSE filing.
+
+  - key: price_band_upper
+    corroborates: true
+    document: "TIIL_Price Band Ad_FE_12.10.2026.pdf"
+    page: 1
+    value: "700.00"
+    unit: INR
+    quote: "PRICE BAND: 665.00 TO 700.00 PER EQUITY SHARE"
+    note: >-
+      Financial Express, 12 October 2026. Agrees with the NSE filing.
+
+  - key: face_value
+    corroborates: true
+    document: "TIIL_Price Band Ad_FE_12.10.2026.pdf"
+    page: 1
+    value: "2"
+    unit: INR
+    quote: "PER EQUITY SHARE BEARING FACE VALUE OF 2 EACH"
+    note: >-
+      Financial Express, 12 October 2026. Agrees with the prospectus.
+
+  - key: price_band_lower
+    corroborates: true
+    document: "TIIL_Price Band Ad_Jansatta_12.10.2026.pdf"
+    page: 1
+    value: "665.00"
+    unit: INR
+    quote: "PRICE BAND: 665.00 TO 700.00 PER EQUITY SHARE"
+    note: >-
+      Jansatta, 12 October 2026. The masthead and the date line are in
+      Hindi, which the English training data does not read; the statutory
+      text of the advertisement is English and is read cleanly.
+
+  - key: price_band_upper
+    corroborates: true
+    document: "TIIL_Price Band Ad_Jansatta_12.10.2026.pdf"
+    page: 1
+    value: "700.00"
+    unit: INR
+    quote: "PRICE BAND: 665.00 TO 700.00 PER EQUITY SHARE"
+    note: >-
+      Jansatta, 12 October 2026. Agrees with the NSE filing.
+
+  - key: face_value
+    corroborates: true
+    document: "TIIL_Price Band Ad_Jansatta_12.10.2026.pdf"
+    page: 1
+    value: "2"
+    unit: INR
+    quote: "PER EQUITY SHARE BEARING FACE VALUE OF 2 EACH"
+    note: >-
+      Jansatta, 12 October 2026. Agrees with the prospectus.

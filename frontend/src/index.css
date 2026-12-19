@@ -1,0 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-slate-50 text-ink;
+  }
+  /* Figures are read against each other, so they are read in columns. */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}

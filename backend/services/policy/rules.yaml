@@ -1,0 +1,123 @@
+# The Investment Policy, as code.
+#
+# A compliance officer should be able to read this file and recognise the
+# policy. Each rule names the clause it comes from, so a result can be
+# argued against the document rather than against the code.
+#
+# Four outcomes, never two. "We cannot yet tell" is a different answer from
+# "the condition is not met", and both differ from a pass.
+#
+#   pass          the threshold is met on verified inputs
+#   fail          the threshold is not met
+#   conditional   met, but resting on something a human must confirm
+#   manual_review an input the prototype was not given
+#   blocked       an input is unverified, or the policy version is uncertain
+
+version: "2026.10-redacted-extract"
+source_document: "Equity_Investments_IPO_Extract.pdf"
+source_pages: "AU Bank Investment Policy, section 8.6, pages 25-26 of the extract"
+effective_from: "2026-09-30"
+note: >
+  Thresholds are those stated in the UC2 problem statement. The redacted
+  policy extract supplied with the package carries the qualitative clauses;
+  the numeric limits are taken from the problem statement and are marked as
+  such on every result.
+
+rules:
+
+  - id: rating_floor
+    name: Credit rating at or above BBB- with a stable outlook
+    clause: "8.6 - eligibility"
+    kind: rating
+    threshold: "BBB-"
+    requires: [credit_rating]
+    outlook_required: stable
+    note: >
+      The rating must attach to the instrument or facility being relied on.
+      A rating on bank facilities is not automatically a rating on the issue,
+      so a match on grade alone returns conditional, not pass.
+
+  - id: market_cap_floor
+    name: Post-issue market capitalisation at least INR 2,000 crore
+    clause: "8.6 - eligibility"
+    kind: minimum
+    metric: market_cap_upper
+    threshold: 2000
+    unit: INR_CRORE
+    report_headroom: true
+
+  - id: three_year_profitability
+    name: Profitable in each of the three preceding financial years
+    clause: "8.6 - eligibility"
+    kind: all_positive
+    metrics: [pat_fy24, pat_fy25, pat_fy26]
+    note: >
+      Tested on the three preceding full financial years. A loss in a stub
+      period after the last full year does not fail this rule, but it is
+      raised as an exception so it is never passed over in silence.
+    watch_metric: pat_q1fy27
+
+  - id: free_float_floor
+    name: Post-issue free float at least 10 per cent
+    clause: "8.6 - eligibility"
+    kind: minimum
+    metric: free_float_pct
+    threshold: 10
+    unit: PERCENT
+    report_headroom: true
+
+  - id: bank_holding_cap
+    name: Bank holding below 1 per cent of post-issue capital
+    clause: "8.6 - SEBI Takeover Regulations"
+    kind: maximum
+    metric: bank_holding_pct
+    threshold: 1
+    unit: PERCENT
+    strict: true
+    fallback_metric: one_pct_shares
+    fallback_role: ceiling
+    note: >
+      Until an application size is entered there is no holding to test. The
+      rule then reports the maximum permissible bid rather than a pass.
+
+  - id: group_allotment_cap
+    name: Industry or group allotment concentration at or below INR 50 crore
+    clause: "8.6 - capital market exposure"
+    kind: maximum
+    metric: group_exposure
+    threshold: 50
+    unit: INR_CRORE
+    requires_input: capital_market_exposure
+    fallback_metric: capital_market_headroom
+    fallback_role: context
+    note: >
+      Needs AU Bank's capital-market exposure position at group level. The
+      exposure summary supplied with the package is a single aggregate as at
+      30 September 2026, not a ledger by group, so the group figure is absent
+      and the rule returns manual_review. Where the aggregate headroom can be
+      derived it is reported alongside, as context for the reviewer, never as
+      a substitute for the group figure the rule actually asks for.
+
+  - id: stop_loss
+    name: Stop loss at 5 per cent from acquisition price
+    clause: "8.6 - monitoring"
+    kind: derived
+    metric: stop_loss_trigger
+    pct: 5
+    note: >
+      Monitored after allotment against the actual acquisition price. Before
+      allotment the trigger is reported against the cap price and the rule
+      returns conditional.
+
+limits:
+  - id: issuer_limit
+    name: Single issuer exposure
+    clause: "8.6 - exposure limits"
+    basis: capital_market_exposure
+    note: Reported as utilisation and headroom when the exposure summary supplies a figure.
+
+  - id: annual_limit
+    name: Annual equity investment limit
+    clause: "8.6 - exposure limits"
+    basis: capital_market_exposure
+    note: Reported as utilisation and headroom when the exposure summary supplies a figure.

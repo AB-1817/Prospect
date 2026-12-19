@@ -1,0 +1,49 @@
+# Secrets. The key is a credential; .env.example documents the shape.
+.env
+*.key
+*.pem
+
+# Supplied case data.
+#
+# The hackathon package is not ours to redistribute, and part of it is
+# classified Confidential: 03_Redacted_Internal_Data holds the investment
+# policy extract and the capital market exposure summary. The governance
+# rules for this case forbid putting those in a repository, and the same
+# rule is enforced in the code (services/parser/ocr.py refuses to send a
+# confidential page to a remote engine).
+#
+# To run the full test suite, place the supplied package in data/sources/.
+data/sources/
+
+# Runtime state. storage/ holds copies of every ingested document and the
+# OCR cache, which contains the recognised text of the confidential policy
+# extract -- the same content as the document itself.
+storage/
+*.db
+*.sqlite3
+
+# Generated outputs
+dist/
+build/
+*.xlsx.tmp
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+.vite/
+*.tsbuildinfo
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

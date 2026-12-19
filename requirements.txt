@@ -1,0 +1,23 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+pydantic-settings==2.7.0
+sqlalchemy==2.0.36
+psycopg2-binary==2.9.10
+python-multipart==0.0.20
+PyMuPDF==1.27.2.3
+openpyxl==3.1.5
+python-docx==1.2.0
+PyYAML==6.0.3
+google-genai>=2.33.0
+python-dotenv==1.0.1
+httpx==0.28.1
+rapidfuzz>=3.14.0
+python-pptx==1.0.2
+
+# OCR for the three scanned documents. These are the Python side only: the
+# Tesseract binary itself is a separate install and must be on PATH. Without
+# it the scans are registered and audited but not read, and the exception
+# report says so.
+pytesseract==0.3.13
+Pillow>=10.3.0

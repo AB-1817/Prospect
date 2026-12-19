@@ -1,0 +1,48 @@
+# Render deployment for the backend.
+#
+# Two notes that matter more than the rest of this file.
+#
+# The source documents are baked into the image, under data/sources. Round 3
+# demonstrates one case against a fixed package, so the documents are part of
+# the build rather than an upload. Nothing is fetched at runtime.
+#
+# The disk is mounted at /opt/render/project/src/storage because generated
+# workbooks and notes are recorded with a checksum, and a download is refused
+# when the file on disk no longer matches it. On an ephemeral filesystem every
+# release would be unverifiable after the next deploy, so the storage has to
+# outlive the container.
+
+services:
+  - type: web
+    name: prospect-api
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    disk:
+      name: prospect-storage
+      mountPath: /opt/render/project/src/storage
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.10.11"
+      - key: PYTHONPATH
+        value: .
+      # Paste the Supabase "Connection pooling -> URI" string. The pooler,
+      # not the direct connection: a free web service and a 5432 direct
+      # connection exhaust Supabase's connection limit under any reload.
+      - key: DATABASE_URL
+        sync: false
+      # From https://aistudio.google.com/apikey. Set in the dashboard, never
+      # in this file: the file is committed and the key is a credential.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.0-flash
+      # The deployed frontend's origin, so the browser app can call this API.
+      - key: CORS_ORIGINS_RAW
+        sync: false
+      - key: DEFAULT_REVIEWER
+        sync: false
