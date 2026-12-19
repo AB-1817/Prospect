@@ -34,6 +34,64 @@ def _has_readable_text(doc: Document) -> bool:
 router = APIRouter(prefix="/api/runs/{run_id}", tags=["extraction"])
 
 
+@router.get("/fields/{field_key}/routing")
+def routing(field_key: str, document_id: int,
+            run: Run = Depends(get_run), db: Session = Depends(get_db),
+            who: Caller = Depends(caller)) -> dict:
+    """Which pages this field would be read from, and why those.
+
+    When a field comes back empty the first question is whether the model
+    was ever shown the page. Answering it used to mean reading the router's
+    code; this answers it from the running system, without extracting
+    anything or changing a stored reading.
+    """
+    from backend.services.extractor import cellproof
+    from backend.services.extractor.router import route_field
+    from backend.services.parser.pdf_parser import build_page_labels, load
+    from backend.services.parser.section_map import build_section_map
+
+    spec = load_catalogue().by_key(field_key)
+    if spec is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND,
+                            f"no field named {field_key!r}")
+    doc = db.get(Document, document_id)
+    if doc is None or not belongs(db, run.run_id, doc.id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND,
+                            "that document is not part of this case")
+    who.require_read(doc)
+    if not doc.stored_path.lower().endswith(".pdf"):
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                            "only a PDF can be routed")
+
+    parsed = load(doc.stored_path)
+    labels = build_page_labels(parsed)
+    route = route_field(parsed, spec, build_section_map(parsed), {})
+    ranked = route.ranked or route.pages
+    pages = []
+    for rank, index in enumerate(ranked[:10], start=1):
+        page = parsed.page(index)
+        columns = cellproof.columns_on(page)
+        pages.append({
+            "rank": rank,
+            "printed_page": labels.get(index, index),
+            "pdf_index": index,
+            "shown_to_the_model": index in route.pages,
+            "characters": len(page.text),
+            # The columns the gate would use to place a figure on this page.
+            "columns": [{"period": c.period, "heading": " ".join(c.label.split())}
+                        for c in columns],
+        })
+    return {
+        "field_key": spec.key, "label": spec.label, "period": spec.period,
+        "document": doc.file_name,
+        "sections": list(spec.sections), "keywords": list(spec.locate),
+        "why": ("pages are ranked by the field's own keywords within the "
+                "sections the catalogue names, and the highest-ranked pages "
+                "that fit the reader's prompt are the ones it sees"),
+        "pages": pages,
+    }
+
+
 def _out(ef: ExtractedField, document_name: str | None = None) -> FieldOut:
     return FieldOut(
         id=ef.id, field_key=ef.field_key, label=ef.label, group=ef.group,

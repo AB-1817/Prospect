@@ -9,7 +9,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { useCanReview } from "../lib/session";
-import type { CatalogueField, CellProof, DocumentRow, FieldRow, FieldStatus } from "../lib/types";
+import type {
+  CatalogueField,
+  CellProof,
+  DocumentRow,
+  FieldRow,
+  FieldStatus,
+  Routing,
+} from "../lib/types";
 import {
   Button,
   Card,
@@ -258,6 +265,84 @@ function UnreadList({ fields }: { fields: CatalogueField[] }) {
   );
 }
 
+/** Why this field was shown the pages it was shown. Reads nothing. */
+function RoutedPages({ runId, field }: { runId: string; field: FieldRow }) {
+  const [routing, setRouting] = useState<Routing | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    setRouting(null);
+    setError(null);
+    setOpen(false);
+  }, [field.id]);
+
+  function load() {
+    setOpen(true);
+    if (routing || !field.document_id) return;
+    api
+      .get<Routing>(
+        `/api/runs/${runId}/fields/${field.field_key}/routing?document_id=${field.document_id}`,
+      )
+      .then(setRouting)
+      .catch((cause) => setError((cause as Error).message));
+  }
+
+  if (!field.document_id) return null;
+  return (
+    <details
+      className="border-t border-slate-150 px-4 py-2"
+      onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && load()}
+    >
+      <summary className="cursor-pointer text-[11px] font-medium text-slate-600">
+        Why these pages
+      </summary>
+      {error && (
+        <div className="mt-2">
+          <ErrorNote error={error} />
+        </div>
+      )}
+      {open && !routing && !error && (
+        <p className="mt-2 text-[11px] text-slate-500">Routing&hellip;</p>
+      )}
+      {routing && (
+        <div className="mt-2 text-[11px]">
+          <p className="text-slate-600">
+            {routing.why}
+            {routing.keywords.length > 0 && (
+              <>
+                {" "}
+                Keywords: <Mono>{routing.keywords.join(", ")}</Mono>.
+              </>
+            )}
+          </p>
+          <table className="mt-2 w-full text-left">
+            <tbody className="divide-y divide-slate-100">
+              {routing.pages.map((page) => (
+                <tr key={page.printed_page} className={page.shown_to_the_model ? "" : "text-slate-400"}>
+                  <td className="py-1 pr-2 tabular-nums">{page.rank}</td>
+                  <td className="py-1 pr-2">p.{page.printed_page}</td>
+                  <td className="py-1 pr-2">
+                    {page.shown_to_the_model ? "shown to the model" : "not shown"}
+                  </td>
+                  <td className="py-1 text-slate-500">
+                    {page.columns.length > 0
+                      ? `columns: ${page.columns.map((c) => c.period).join(", ")}`
+                      : "no dated columns found"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-1 text-slate-500">
+            Nothing here reads the document again or changes a stored reading.
+          </p>
+        </div>
+      )}
+    </details>
+  );
+}
+
 function FieldDetail({
   runId,
   field,
@@ -367,6 +452,8 @@ function FieldDetail({
           A second model, <Mono>{secondReader}</Mono>, read the page separately and agreed.
         </p>
       )}
+
+      <RoutedPages runId={runId} field={field} />
 
       {field.gate_report && (
         <details className="border-t border-slate-150 px-4 py-2">
