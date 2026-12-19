@@ -350,3 +350,66 @@ def test_the_case_says_whether_its_readings_are_seeded(api, people, db):
     assert api.get(f"/api/runs/{RUN}", headers=people["analyst"]
                    ).json()["data_origin"] == "mixed"
     assert db.execute(select(Run)).scalar_one().issuer
+
+
+class TestWhyThesePages:
+    """When a field comes back empty, was the model ever shown the page?
+
+    Answering that used to mean reading the router's code. The endpoint
+    answers it from the running system, and changes nothing while doing so.
+    """
+
+    @pytest.fixture
+    def rhp_id(self, tonbo_full, sources):
+        """The seeded RHP row, pointed at the real file on this machine."""
+        from pathlib import Path
+
+        from backend.config import settings
+        from backend.models.core import Document
+
+        found = sorted(Path(settings.sources_dir).rglob("*RHP.pdf"))
+        row = tonbo_full.query(Document).filter(
+            Document.file_name.like("%RHP%")).first()
+        row.stored_path = str(found[0])
+        tonbo_full.commit()
+        return row.id
+
+    def test_it_lists_the_pages_in_the_order_the_router_ranks_them(
+            self, api, people, rhp_id):
+        body = api.get(f"/api/runs/{RUN}/fields/pat_fy26/routing"
+                       f"?document_id={rhp_id}",
+                       headers=people["reviewer"]).json()
+        assert body["label"] == "Profit after tax, FY2026"
+        assert body["keywords"], "the reader should see what the router matched on"
+        ranks = [p["rank"] for p in body["pages"]]
+        assert ranks == sorted(ranks)
+        assert any(p["shown_to_the_model"] for p in body["pages"])
+
+    def test_each_page_carries_the_columns_the_gate_would_use(
+            self, api, people, rhp_id):
+        body = api.get(f"/api/runs/{RUN}/fields/pat_fy26/routing"
+                       f"?document_id={rhp_id}",
+                       headers=people["reviewer"]).json()
+        restated = next(p for p in body["pages"] if p["printed_page"] == 329)
+        assert [c["period"] for c in restated["columns"]] == [
+            "Q1FY2027", "FY2026", "FY2025", "FY2024"]
+
+    def test_an_unknown_field_is_a_404(self, api, people, rhp_id):
+        assert api.get(f"/api/runs/{RUN}/fields/not_a_field/routing"
+                       f"?document_id={rhp_id}",
+                       headers=people["reviewer"]).status_code == 404
+
+    def test_a_document_outside_the_case_is_a_404(self, api, people):
+        assert api.get(f"/api/runs/{RUN}/fields/pat_fy26/routing"
+                       f"?document_id=99999",
+                       headers=people["reviewer"]).status_code == 404
+
+    def test_it_reads_nothing_and_stores_nothing(self, api, people, tonbo_full,
+                                                 rhp_id):
+        """A preview must not become a reading."""
+        from backend.models.core import ExtractedField
+
+        before = tonbo_full.query(ExtractedField).count()
+        api.get(f"/api/runs/{RUN}/fields/pat_fy26/routing"
+                f"?document_id={rhp_id}", headers=people["reviewer"])
+        assert tonbo_full.query(ExtractedField).count() == before

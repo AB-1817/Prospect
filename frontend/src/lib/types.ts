@@ -61,6 +61,23 @@ export interface FieldRow {
   created_at: string;
 }
 
+export interface Routing {
+  field_key: string;
+  label: string;
+  period: string | null;
+  document: string;
+  sections: string[];
+  keywords: string[];
+  why: string;
+  pages: Array<{
+    rank: number;
+    printed_page: number;
+    shown_to_the_model: boolean;
+    characters: number;
+    columns: Array<{ period: string; heading: string }>;
+  }>;
+}
+
 export interface CatalogueField {
   key: string;
   label: string;
