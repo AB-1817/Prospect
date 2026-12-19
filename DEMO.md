@@ -263,7 +263,7 @@ Finish on the sample workbook:
 | **Generate is refused with a 409** | `NothingToRelease` — nothing has cleared the gate in this run. Expected on a brand-new run; use the demo run. |
 | **A download is refused with a 409** | The file on disk no longer matches its recorded checksum. This is the system working. Regenerate. |
 | **Approval is refused** | Read the reason aloud; it is the demonstration, not a fault. |
-| **The model errors or rate-limits** | Drop `--model`. The annotations run through the same gate and the demo is unaffected. |
+| **The model errors or rate-limits** | With both keys set the other provider is asked automatically, and the field says who answered. If both are down, drop `--model`: the annotations run through the same gate and the demo is unaffected. |
 | **The exposure panel 403s** | You are signed in as the analyst. That position is confidential. Worth doing deliberately in front of the room. |
 
 ## What not to claim

@@ -37,14 +37,19 @@ services:
       # connection exhaust Supabase's connection limit under any reload.
       - key: DATABASE_URL
         sync: false
-      # From https://console.groq.com/keys. Set in the dashboard, never in
-      # this file: the file is committed and a key is a credential.
+      # Keys are set in the dashboard, never in this file: the file is
+      # committed and a key is a credential. Gemini reads first and Groq
+      # stands behind it; either alone is enough.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
       - key: GROQ_API_KEY
         sync: false
       - key: GROQ_MODEL
         value: openai/gpt-oss-120b
       - key: GROQ_SECOND_MODEL
-        value: qwen/qwen3-32b
+        value: qwen/qwen3.8-27b
       # The deployed frontend's origin, so the browser app can call this API.
       - key: CORS_ORIGINS_RAW
         sync: false

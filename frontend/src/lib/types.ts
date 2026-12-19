@@ -495,6 +495,10 @@ export interface Evaluation {
   live?: {
     model: string;
     second_model: string | null;
+    /** How many fields each model actually answered. */
+    answered_by: Record<string, number>;
+    /** Said once per run when a provider's allowance ran out. */
+    fell_back: string[];
     fields: number;
     not_run: number;
     correct: number;
@@ -505,6 +509,13 @@ export interface Evaluation {
     coverage_pct: string | null;
     accepted_that_are_right_pct: string | null;
     seconds: number;
-    rows: Array<{ key: string; outcome: string; read: string | null; expected: string; reason: string }>;
+    rows: Array<{
+      key: string;
+      outcome: string;
+      read: string | null;
+      expected: string;
+      reason: string;
+      model: string | null;
+    }>;
   };
 }

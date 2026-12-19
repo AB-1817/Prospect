@@ -12,7 +12,13 @@ class Settings(BaseSettings):
     )
 
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.0-flash"
+    #: The first reader. Google retires model ids, so this is a name the API
+    #: answers to today rather than a family: check /api/health after a bump.
+    gemini_model: str = "gemini-3.8-flash"
+    #: Used to re-read critical fields when no second provider is configured.
+    #: A different model of the same family is weaker evidence than a
+    #: different maker, which is why Groq is preferred for this when present.
+    gemini_second_model: str = "gemini-3.5-flash"
     database_url: str = f"sqlite:///{BASE_DIR / 'prospect.db'}"
     storage_dir: Path = BASE_DIR / "storage"
     #: Groq serves open models. When its key is set it is preferred, and its

@@ -47,7 +47,7 @@ def _text(path) -> str:
 
 @pytest.fixture
 def appraisal(tonbo_full):
-    return ap.build(tonbo_full, RUN, model_name="gemini-2.0-flash")
+    return ap.build(tonbo_full, RUN, model_name="gemini-3.8-flash")
 
 
 # ------------------------------------------------------------- IC note
@@ -243,7 +243,7 @@ def test_a_clean_run_says_so(appraisal, tmp_path):
 
 def test_a_release_writes_four_documents_and_records_each(tonbo_full):
     result = release.release(tonbo_full, RUN, reviewer="A. Reviewer",
-                             model_name="gemini-2.0-flash")
+                             model_name="gemini-3.8-flash")
     assert result.ok
     assert set(result.files) == {"working", "ic_note", "exceptions", "audit"}
     for path in result.files.values():

@@ -165,10 +165,18 @@ def live(only: list[str] | None = None, say=print) -> dict:
     def n(*outcomes):
         return sum(1 for r in rows if r["outcome"] in outcomes)
 
+    by_model: dict[str, int] = {}
+    for row in rows:
+        name = row.get("model") or "unknown"
+        by_model[name] = by_model.get(name, 0) + 1
+
     ran = len(rows) - n("not_run")
     accepted = n("correct", "wrong_accepted")
     return {
-        "provider": type(llm).__name__, "model": llm.model,
+        "provider": type(llm).__name__,
+        "model": getattr(llm, "primary", llm).model,
+        "answered_by": by_model,
+        "fell_back": getattr(llm, "failures", []),
         "second_model": llm.second.model if llm.second else None,
         "fields": ran, "not_run": n("not_run"),
         "correct": n("correct"), "wrong_accepted": n("wrong_accepted"),
@@ -198,6 +206,7 @@ def _judge(entry: GoldEntry, ef: ExtractedField | None) -> dict:
         outcome = "not_found"
     return {"key": entry.key, "outcome": outcome, "read": raw,
             "expected": entry.value, "page": ef.page if ef else None,
+            "model": ef.model_name if ef else None,
             "reason": reason,
             "second_reader": (ef.gate_report or {}).get("second_reader")
             if ef else None}

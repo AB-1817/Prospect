@@ -616,3 +616,160 @@ def test_one_figure_in_a_phrase_is_read_as_that_figure():
     assert _figure_in("(177.37)") == "(177.37)"
     assert _figure_in("665 to 700") == "665 to 700"
     assert _figure_in("nil") == "nil"
+
+
+class TestTheReaderChain:
+    """Gemini first, Groq behind it, and the record naming who answered."""
+
+    def _readers(self, monkeypatch, gemini_key="g", groq_key="q"):
+        from backend.config import settings
+
+        monkeypatch.setattr(settings, "gemini_api_key", gemini_key)
+        monkeypatch.setattr(settings, "groq_api_key", groq_key)
+        from backend.services.extractor import providers
+
+        return providers
+
+    def test_gemini_reads_and_groq_stands_behind_it(self, monkeypatch):
+        providers = self._readers(monkeypatch)
+        reader = providers.get_extractor()
+        assert reader.primary.model == "gemini-3.8-flash"
+        assert reader.backup.model.startswith("openai/")
+        assert reader.second.model.startswith("openai/"), (
+            "the second reading of a critical field should come from the "
+            "other maker when both are configured")
+
+    def test_the_prompt_is_built_for_the_smaller_reader(self, monkeypatch):
+        providers = self._readers(monkeypatch)
+        reader = providers.get_extractor()
+        assert reader.max_prompt_chars == providers.GroqExtractor.max_prompt_chars, (
+            "one prompt is built and either reader may receive it, so it has "
+            "to fit the tighter allowance")
+
+    def test_one_configured_provider_is_used_alone(self, monkeypatch):
+        providers = self._readers(monkeypatch, groq_key="")
+        alone = providers.get_extractor()
+        assert alone.model == "gemini-3.8-flash"
+        assert alone.second.model == "gemini-3.5-flash"
+        providers = self._readers(monkeypatch, gemini_key="")
+        assert providers.get_extractor().model.startswith("openai/")
+
+    def test_the_backup_answers_and_the_field_names_it(self, monkeypatch):
+        from backend.services.extractor.contract import Extraction
+        from backend.services.extractor.gemini import LlmReply
+        from backend.services.extractor.providers import FallbackExtractor
+
+        class Dead:
+            model, available, second, max_prompt_chars = "dead-model", True, None, None
+
+            def cached_reply(self, *a, **k):
+                return None
+
+            def extract(self, *a, **k):
+                raise RuntimeError("503 the model is no longer available")
+
+        class Alive:
+            model, available, second, max_prompt_chars = "alive-model", True, None, 9000
+
+            def extract(self, *a, **k):
+                return LlmReply(Extraction(found=True, value="21", unit="SHARES",
+                                           page=1, quote="Bid Lot: 21",
+                                           confidence=1.0),
+                                False, self.model, {})
+
+        chain = FallbackExtractor(Dead(), Alive())
+        assert chain.model == "dead-model"
+        reply = chain.extract("read it")
+        assert reply.extraction.value == "21"
+        assert chain.model == "alive-model", (
+            "the field row is written from reader.model straight after the "
+            "call, so it must name the reader that actually answered")
+        assert "dead-model could not answer" in chain.failures[0]
+
+    def test_a_dead_chain_raises_rather_than_inventing(self, monkeypatch):
+        from backend.services.extractor.providers import FallbackExtractor
+
+        class Dead:
+            model, available, second, max_prompt_chars = "dead", True, None, None
+
+            def cached_reply(self, *a, **k):
+                return None
+
+            def extract(self, *a, **k):
+                raise RuntimeError("no")
+
+        class Absent(Dead):
+            model, available = "absent", False
+
+        with pytest.raises(RuntimeError):
+            FallbackExtractor(Dead(), Absent()).extract("read it")
+
+
+def test_a_provider_that_is_out_of_quota_is_not_asked_again():
+    """One 429 is news; forty-six of them is a quarter of an hour wasted."""
+    from backend.services.extractor.contract import Extraction
+    from backend.services.extractor.gemini import LlmReply
+    from backend.services.extractor.providers import FallbackExtractor
+
+    class Spent:
+        model, available, second, max_prompt_chars = "spent-model", True, None, None
+        asked = 0
+
+        def cached_reply(self, *a, **k):
+            return None
+
+        def extract(self, *a, **k):
+            self.asked += 1
+            raise RuntimeError("429 RESOURCE_EXHAUSTED. You exceeded your quota")
+
+    class Alive:
+        model, available, second, max_prompt_chars = "alive-model", True, None, None
+
+        def extract(self, *a, **k):
+            return LlmReply(Extraction(found=False, confidence=0.0), False,
+                            self.model, {})
+
+    primary = Spent()
+    chain = FallbackExtractor(primary, Alive())
+    for _ in range(5):
+        chain.extract("read it")
+    assert primary.asked == 1, "the spent provider should sit out the rest of the run"
+    assert chain.resting
+    assert len(chain.failures) == 1, "and say so once, not five times"
+
+
+def test_a_resting_provider_still_serves_what_it_already_read():
+    """Its allowance is spent, not its disk cache."""
+    from backend.services.extractor.contract import Extraction
+    from backend.services.extractor.gemini import LlmReply
+    from backend.services.extractor.providers import FallbackExtractor
+
+    answer = LlmReply(Extraction(found=True, value="700", unit="INR", page=1,
+                                 quote="Rs. 700 per Equity Share", confidence=1.0),
+                      True, "spent-model", {})
+
+    class Spent:
+        model, available, second, max_prompt_chars = "spent-model", True, None, None
+
+        def cached_reply(self, *a, **k):
+            return answer
+
+        def extract(self, *a, **k):
+            raise RuntimeError("429 quota")
+
+    class Alive:
+        model, available, second, max_prompt_chars = "alive-model", True, None, None
+        asked = 0
+
+        def extract(self, *a, **k):
+            self.asked += 1
+            return LlmReply(Extraction(found=False, confidence=0.0), False,
+                            self.model, {})
+
+    backup = Alive()
+    chain = FallbackExtractor(Spent(), backup)
+    chain.extract("read it")          # the live call fails, the backup answers
+    reply = chain.extract("read it")  # now resting: the cache answers
+    assert reply.extraction.value == "700"
+    assert chain.model == "spent-model"
+    assert backup.asked == 1, "the backup should not be asked for what is cached"
