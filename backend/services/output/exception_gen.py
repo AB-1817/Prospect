@@ -41,6 +41,7 @@ from backend.models.core import (
     RunDocument,
     VerificationStatus,
 )
+from backend.services import claims
 from backend.services.engine.appraisal import Appraisal
 from backend.services.extractor.field_catalogue import load_catalogue
 from backend.services.parser import ocr
@@ -70,6 +71,10 @@ _MATERIAL_TYPES = (DocumentType.RHP, DocumentType.EXCHANGE,
 
 #: Category -> what a reader should do about it.
 GUIDANCE = {
+    "unsourced_claim":
+        "A sentence proposed for the note stated a figure that is not among "
+        "the figures it cites, so it was not printed. Either cite the "
+        "evidence for that figure or drop the sentence.",
     "missing_critical":
         "Read the page yourself and enter the figure, or record that the "
         "document does not contain it.",
@@ -156,8 +161,13 @@ class ExceptionSet:
                 "blocking": len(self.blocking)}
 
 
-def collect(db: Session, run_id: str, appraisal: Appraisal) -> ExceptionSet:
-    """Every open question in one run, from all four sources."""
+def collect(db: Session, run_id: str, appraisal: Appraisal,
+            ledger=None) -> ExceptionSet:
+    """Every open question in one run, from all four sources.
+
+    `ledger`, when given, adds the sentences the claim check blocked: prose
+    that would have gone into the note carrying a figure nobody can source.
+    """
     rows: list[Row] = []
     catalogue = load_catalogue()
     read = db.execute(
@@ -297,6 +307,14 @@ def collect(db: Session, run_id: str, appraisal: Appraisal) -> ExceptionSet:
             detail=ocr.why_unread(doc.stored_path, doc.confidentiality),
             source=f"{doc.doc_type.value}, {doc.page_count} page(s), "
                    f"classified {doc.confidentiality.value}"))
+
+    # 5. sentences the claim check would not let into the note
+    for claim in getattr(ledger, "blocked", []) or []:
+        rows.append(Row(
+            category="unsourced_claim", severity="medium",
+            subject=f"{claim.section}: {claim.id}",
+            detail=f"{claim.text} -- " + claims.reason(claim),
+            source=f"written by {claim.kind}"))
 
     rows.sort(key=lambda r: (_ORDER.get(r.severity, 3), r.category, r.subject))
     return ExceptionSet(rows)

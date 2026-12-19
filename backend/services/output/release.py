@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 
 from backend.config import settings
 from backend.models.core import OutputVersion, Release, Run, User, utcnow
-from backend.services import audit, case
+from backend.services import audit, case, claims
 from backend.services.engine import appraisal as appraisal_mod
 from backend.services.engine.appraisal import Appraisal
 from backend.services.exposure import ExposurePosition
@@ -141,7 +141,10 @@ def release(db: Session, run_id: str, *, reviewer: str | None = None,
             Run.run_id == run_id)).scalar_one_or_none() or ""
     ap = appraisal_mod.build(db, run_id, exposure=exposure, issuer=issuer,
                              model_name=model_name)
-    exceptions = exception_gen.collect(db, run_id, ap)
+    # One ledger for the run: the note prints the claims it supports and the
+    # exception report lists the sentences it blocked.
+    ledger = claims.build(ap, narrative)
+    exceptions = exception_gen.collect(db, run_id, ap, ledger)
     ev, ev_hash = control.versions(db, run_id, ap)
     status = "approved" if approving is not None else "draft"
     if documents is None:
@@ -228,6 +231,7 @@ def release(db: Session, run_id: str, *, reviewer: str | None = None,
     version = paths.next_version(db, run_id, "ic_note")
     target = paths.target(run_id, "ic_note", version, status)
     word_gen.generate(ap, target, version=version, narrative=narrative,
+                      ledger=ledger,
                       exception_counts=exceptions.counts,
                       documents=documents, reviewer=reviewer, stamp=stamp)
     _record(db, run_id, "ic_note", version, target, appraisal=ap,
