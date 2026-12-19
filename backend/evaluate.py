@@ -43,6 +43,7 @@ from backend.services.extractor.contract import Extraction
 from backend.services.extractor.field_catalogue import load_catalogue
 from backend.services.extractor.verifier import verify
 from backend.services.ingest import classify
+from backend.services.parser.pdf_parser import build_page_labels, load
 from backend.services.parser.pdf_parser import build_page_labels, invert_labels, load
 
 OUT = settings.storage_dir / "evaluation" / "latest.json"
@@ -145,6 +146,7 @@ def live(only: list[str] | None = None, say=print) -> dict:
     rows, calls, cached, started = [], 0, 0, time.perf_counter()
     for path, entries in wanted.items():
         doc: Document = ingest_file(db, "evaluation", path)
+        labels = build_page_labels(load(str(path)))
         pipeline = ExtractionPipeline(db, "evaluation", llm=llm)
         for entry in entries:
             t0 = time.perf_counter()
@@ -159,9 +161,14 @@ def live(only: list[str] | None = None, say=print) -> dict:
             # Was the answer even on a page we showed the model? That is
             # what separates a router miss from a model miss, and it is the
             # first thing to know when coverage is short.
+            # The outcome lists pdf indices; the annotation names the page
+            # as printed on it. In this prospectus they differ by five, so
+            # comparing them directly would call almost everything a router
+            # miss.
             shown = [o.pages for o in report.outcomes if o.spec.key == entry.key]
-            on_a_routed_page = (entry.page in shown[0]
-                                if shown and shown[0] and entry.page else None)
+            printed = {labels.get(page, page) for page in (shown[0] if shown else [])}
+            on_a_routed_page = (entry.page in printed
+                                if printed and entry.page else None)
             row = _judge(entry, ef, on_a_routed_page)
             row["seconds"] = round(time.perf_counter() - t0, 1)
             rows.append(row)
