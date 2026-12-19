@@ -178,7 +178,7 @@
 <!-- 3 ------------------------------------------------------------------ -->
 <section class="slide">
   <div class="head">
-    <div><h2>Seven objections an auditor raised, and the control for each</h2>
+    <div><h2>Eight objections an auditor raised, and the control for each</h2>
       <div class="sub">What changed between the design round and the system that runs today</div></div>
     <div class="brand"><b>PROSPECT</b><span>UC2 · AUreka 2026</span></div>
   </div>
@@ -209,23 +209,18 @@
           <td>Gross against net, consolidated against standalone, two decimal places against three: each is
               named from the case's own verified facts before anything is raised as a conflict.</td>
           <td class="mono mute">services/semantics.py</td></tr>
+      <tr><td><b>"The note's prose is unchecked."</b></td>
+          <td>Every sentence proposed for a narrative section is a claim bound to the evidence it
+              cites. A figure that is not among that evidence blocks the sentence — whether a template
+              or a language model wrote it — and it goes to the exception report instead.</td>
+          <td class="mono mute">services/claims.py</td></tr>
       <tr><td><b>"How much may the bank actually bid?"</b></td>
           <td>RBI's aggregate and direct capital-market ceilings, kept separate from AU's internal limits, with
               the binding limit named — on an openly simulated bank position.</td>
           <td class="mono mute">services/capacity.py</td></tr>
     </table>
-    <div class="row chips">
-      <div class="col card tint"><div class="stat p">463</div>
-        <div class="slabel">tests, run on every change</div></div>
-      <div class="col card tint"><div class="stat p">58</div>
-        <div class="slabel">API routes, every one behind a session</div></div>
-      <div class="col card tint"><div class="stat p">9</div>
-        <div class="slabel">screens, each with a count of open items</div></div>
-      <div class="col card tint"><div class="stat o">0</div>
-        <div class="slabel">figures in an output without a proved cell</div></div>
-    </div>
   </div>
-  <div class="foot">Each control has at least one test that fails if it stops being true. 463 tests pass with the supplied case package; 318 pass and 145 skip, with a reason, on a machine without it.</div>
+  <div class="foot">Each control has at least one test that fails if it stops being true: 560 of them, run on every change, across 59 API routes and 9 screens. The suite still runs on a machine without the case package, skipping what it cannot check.</div>
 </section>
 
 <!-- 4 ------------------------------------------------------------------ -->
@@ -541,21 +536,35 @@
           and the fallback took over</p>
         <table style="margin-top:12px">
           <tr><td style="width:62%">Read correctly <b>and</b> accepted by the gate</td>
-              <td class="mono" style="font-size:19px"><b>21</b></td><td><span class="tag pass">GOOD</span></td></tr>
+              <td class="mono" style="font-size:19px"><b>29</b></td><td><span class="tag pass">GOOD</span></td></tr>
           <tr><td>Wrong, and refused by the gate</td><td class="mono" style="font-size:19px"><b>10</b></td>
               <td><span class="tag pass">WORKING</span></td></tr>
-          <tr><td><b>Right, but refused by our own checks</b></td><td class="mono" style="font-size:19px"><b>10</b></td>
+          <tr><td><b>Right, but refused by our own checks</b></td><td class="mono" style="font-size:19px"><b>3</b></td>
               <td><span class="tag hold">OUR DEFECT</span></td></tr>
-          <tr><td>Nothing found</td><td class="mono" style="font-size:19px"><b>4</b></td><td><span class="tag hold">GAP</span></td></tr>
+          <tr><td>Nothing found</td><td class="mono" style="font-size:19px"><b>3</b></td><td><span class="tag hold">GAP</span></td></tr>
           <tr><td>Accepted but not matching the annotation</td><td class="mono" style="font-size:19px"><b>1</b></td>
               <td><span class="tag fail">COUNTED AGAINST US</span></td></tr>
         </table>
-        <p style="margin-top:12px">Just under half the catalogue comes out usable end to end. The ten
-          false refusals are checks of ours that are too strict — a value quoted with its surrounding
-          words, a column heading printed too far above its row. They cost coverage, not correctness.
-          The single mismatch is the two exchange names quoted with the prospectus's own abbreviations;
-          we left it counted against us rather than widen the comparison to suit ourselves. Every field
-          records which model answered it, so a mixed run is reported as one.</p>
+        <p style="margin-top:12px">Coverage was <b>21 of 46</b> when first measured. The eight
+          recovered were not bought by relaxing a check: the gate still accepts <b>0 of 83</b> wrong
+          neighbouring figures and still refuses the same ten wrong readings. A second reader finding
+          <i>nothing</i> no longer overturns a reading the page has proved, and a reader that answers
+          with a whole table row has every figure in it put through the gate separately — one is taken
+          only if exactly one survives.</p>
+        <p style="margin-top:9px;font-size:15px">Every miss says which stage lost it:
+          <span class="mono">6 PERIOD_MISMATCH</span> (the model reading another year's column, which
+          is the entire point), <span class="mono">4 CITATION_MISS</span>,
+          <span class="mono">3 CELL_PROOF_MISS</span>, <span class="mono">3 EXTRACTION_MISS</span>,
+          <span class="mono">0 ROUTER_MISS</span>. The single mismatch is the two exchange names
+          quoted with the prospectus's own abbreviations, left counted against us.</p>
+        <div class="row" style="gap:14px;align-items:center;margin-top:12px;
+             background:#F4F0FA;border:1px solid #E0D7F0;border-radius:12px;padding:12px 14px">
+          <div style="flex:none"><div class="stat p" style="font-size:36px">47<span style="font-size:19px;font-weight:400"> of 47</span></div>
+            <div class="slabel" style="margin-top:2px">answer pages reaching the model</div></div>
+          <div><p style="font-size:14.5px">Measured with no model and no network: the page holding the
+            answer is among the six a field is shown, for every annotated field (ranked first 70%,
+            MRR 0.84). <b>The router is not the bottleneck</b>, and a test fails if that changes.</p></div>
+        </div>
       </div>
       <div class="col">
         <div class="card dark">

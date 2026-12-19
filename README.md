@@ -27,6 +27,7 @@ a test that fails if it stops being true.
 | **No number without a page.** | `services/extractor/verifier.py` — the quote must be found on the cited page and the figure must lie inside the quote, or the value is rejected and never reaches an output. |
 | **No identity without a sign-in.** | `routers/deps.py` — a name or a role in a header or a request body is not read at all. Identity comes from a session token, every decision carries the account that made it, and a request body naming a reviewer is rejected rather than ignored. |
 | **No final release without a second person.** | `services/release_control.py` — a draft is a working paper. A final release needs an account whose role is to approve, who did not prepare the case, with every blocking item closed against the same evidence hash and the same policy file the draft was built from. |
+| **No sentence with a figure nobody can source.** | `services/claims.py` — every sentence proposed for the note's narrative is a claim bound to the evidence it cites. A figure in it that is not among that evidence blocks the sentence, whether a template or a language model wrote it. Blocked sentences go to the exception report. |
 | **Nothing the day did not know.** | `services/engine/appraisal.py` — a case has a decision date. A document published after it, or whose publication date nobody has recorded, takes no part in the appraisal, so November's results cannot quietly improve an October decision. |
 | **No calculation inside a model.** | `services/engine/calc.py` — every metric is `decimal.Decimal` arithmetic over verified facts. The model is asked only to read. It is never asked to compute, compare, conclude or recommend. |
 | **No silent choice between disagreeing sources.** | `services/conflicts.py` — when two documents state different values for one field, the field is withheld from every output until a person picks one and types why. |
@@ -80,7 +81,9 @@ rather than a claim.
 | **Source hierarchy** | 6 tiers: RHP > exchange and price-band filings > anchor intimation > investment policy > approved public snapshots > previous notes. |
 | **Policy** | 7 mandatory checks as YAML with clause references a compliance officer can read, plus a separate exposure engine: RBI's aggregate and direct capital-market ceilings kept apart from the bank's own internal limits, in `data/exposure_limits.yaml`. Every result is stamped with the policy file's hash. |
 | **Gold set** | 54 hand annotations — 47 asserted readings and 7 reasoned absences — each with its document, page and sentence, plus 6 witnesses that corroborate from a second source and are not scored. |
-| **Tests** | 463, including the whole gold set pushed through the real gate against the real PDFs. Without the supplied package, 318 run and 145 skip with a reason. |
+| **Tests** | 560, including the whole gold set pushed through the real gate against the real PDFs. |
+| **Claim ledger** | Every sentence in the note's narrative sections is bound to the evidence it rests on; a figure that is not among the figures its sentence cites blocks the sentence. |
+| **Pre-release check** | `python -m backend.preflight` — credentials, confidential files, and whether every figure still says if it is published or invented. |
 | **API** | 58 routes, every one of them behind a session. |
 | **UI** | 9 screens: Documents, Extraction, Conflicts, Calculations, Policy, Decision support, Outputs, Audit, Scorecard. |
 
@@ -132,6 +135,12 @@ cp .env.example .env            # a model key is optional; see below
 python -m pytest backend/tests -q               # 463 passed, with the package
 python -m backend.users add you "Your Name" reviewer
 uvicorn backend.main:app --reload --port 8000
+```
+
+Before anything leaves the machine:
+
+```bash
+python -m backend.preflight        # credentials, confidential files, labels
 ```
 
 There is no default account and no way in without one. `python -m backend.users
@@ -295,11 +304,21 @@ annotations. Measured 20 December 2026, on **one issuer**:
 | | |
 |---|---|
 | Fields attempted | 46 |
-| Read correctly **and** accepted by the gate | 21 |
+| Read correctly **and** accepted by the gate | 29 |
 | Accepted but not matching the annotation | 1 |
 | Wrong, and refused by the gate | 10 |
-| **Right, but refused by the gate** | 10 |
-| Nothing found | 4 |
+| **Right, but refused by the gate** | 3 |
+| Nothing found | 3 |
+
+Coverage was 21 of 46 when first measured. The eight recovered were not
+bought by relaxing a check: the gate still accepts 0 of 83 wrong neighbouring
+figures and still refuses the same ten wrong readings. What changed is that a
+second reader finding *nothing* no longer overturns a reading the page has
+proved, a reader that answers with a whole table row has every figure in it
+put through the gate separately (one is taken only if exactly one survives),
+a table's caption may name a row that is only a date or a total, and a page
+too large for the prompt no longer displaces four pages that would have
+fitted.
 
 Which model answered is recorded per field, and this run was a mixed one:
 `gemini-3.8-flash` answered 5 fields and `openai/gpt-oss-120b` the other 41,
@@ -322,6 +341,23 @@ answered before its allowance ran out, two — the employee reservation and the
 registrar — were accepted where Groq's reading of the same field had been
 refused for quoting the whole surrounding phrase. Five fields is a hint about
 quoting style, not a comparison between the models.
+
+**Where the rest is lost.** Every miss is labelled with the stage that lost
+it, so a router problem is never mistaken for a model problem:
+
+| Stage | Count | What it means |
+|---|---|---|
+| `PASSED` | 30 | cleared every check |
+| `PERIOD_MISMATCH` | 6 | the model read another year's column — refusing these is the point |
+| `CITATION_MISS` | 4 | the model quoted something the page does not say |
+| `CELL_PROOF_MISS` | 3 | the page's own row or column headings could not be resolved |
+| `EXTRACTION_MISS` | 3 | the right page was shown and nothing was found |
+| `ROUTER_MISS` | 0 | the page holding the answer was never shown |
+
+Measured separately, with no model and no network, the router puts the answer
+page among the six a field is shown for **47 of 47** annotated fields, ranked
+first for 70% of them (MRR 0.84). The router is not the bottleneck here, and
+there is a test that fails if that stops being true.
 
 The single accepted mismatch is `listing_exchanges`: the model answered
 `BSE Limited ("BSE") and National Stock Exchange of India Limited ("NSE")`
@@ -379,7 +415,8 @@ be timed by the team and entered beside this number.
 backend/
   main.py                     58 routes, CORS, startup migration, session guard
   migrate.py  users.py        additive schema upgrade, account management
-  evaluate.py                 measures the gate and the live model
+  evaluate.py                 measures the gate, the router and the live model
+  preflight.py                the checks that run before a release
   models/core.py              users, sessions, releases, sign-offs, and the rest
   services/
     ingest.py                 registry, SHA-256, classification by file name
@@ -388,7 +425,8 @@ backend/
     extractor/                router, model clients (Gemini, Groq, and the
                               fallback between them), the verification gate,
                               cell proof, field catalogue, gold-set
-                              annotations
+                              annotations, routing_eval (hit@k and MRR),
+                              diagnosis (which stage lost a reading)
     engine/                   Decimal calc with lineage, guards, units
     policy/                   rules.yaml + evaluator
     output/                   Excel, Word, exception report, audit export,
@@ -400,6 +438,7 @@ backend/
                               exposure against RBI and internal limits,
                               questions for an analyst, lock-in and stop loss,
                               gross-versus-net reconciliation, audit package
+    claims.py                 the claim ledger behind the note's prose
     conflicts.py  audit.py  exposure.py  scorecard.py
   data/
     field_catalogue.yaml      55 fields, digest-stamped
