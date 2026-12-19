@@ -48,6 +48,8 @@ from backend.services.parser.pdf_parser import (
 from backend.services.parser.section_map import build_section_map
 
 SOURCES = "data/sources/02_Public_Input_Data"
+RESULTS = ("data/sources/05_Post_Offer_Public_Disclosures/"
+           "TONBO_Outcome_BM_05112026_NSE.pdf")
 
 #: The file each source tier is annotated from, for entries that name no
 #: document of their own. An entry that does name one is resolved against
@@ -58,10 +60,12 @@ DOCS = {
     "exchange": f"{SOURCES}/Issue Information - NSE India.pdf",
     "anchor": f"{SOURCES}/Anchor Intimation Letter.pdf",
     "rating": f"{SOURCES}/Rating Rationale.pdf",
+    "results": RESULTS,
 }
 
 #: Every source file, by name, so an entry's `document` resolves directly.
 BY_NAME = {
+    "TONBO_Outcome_BM_05112026_NSE.pdf": RESULTS,
     "Tonbo imaging India limited RHP.pdf": f"{SOURCES}/Tonbo imaging India limited RHP.pdf",
     "Issue Information - NSE India.pdf": f"{SOURCES}/Issue Information - NSE India.pdf",
     "Anchor Intimation Letter.pdf": f"{SOURCES}/Anchor Intimation Letter.pdf",

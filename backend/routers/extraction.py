@@ -12,8 +12,12 @@ from backend.routers.deps import Caller, caller, get_run
 from backend.schemas.api import ExtractionIn, FieldOut
 from backend.services import audit, conflicts
 from backend.services.extractor.field_catalogue import load_catalogue
-from backend.services.extractor.gemini import GeminiExtractor
-from backend.services.extractor.pipeline import ExtractionPipeline
+from backend.services.extractor.gemini import cache_stats
+from backend.services.extractor.pipeline import ExtractionPipeline, may_send
+from backend.services.extractor.providers import get_extractor
+from backend.services.ingest import belongs, documents_of
+from backend.services.parser import ocr
+
 
 def _has_readable_text(doc: Document) -> bool:
     """Can anything be read from this document at all?
@@ -24,16 +28,7 @@ def _has_readable_text(doc: Document) -> bool:
     that, there is nothing on the page to route to or to quote, so it is
     skipped and the exception report states the gap.
     """
-    if not doc.is_scanned:
-        return True
-    from backend.services.parser import ocr
-    from backend.services.parser.pdf_parser import sha256_file
-
-    try:
-        body = ocr.cached(sha256_file(doc.stored_path))
-    except OSError:
-        return False
-    return bool(body and body.get("pages"))
+    return not doc.is_scanned or ocr.has_words(doc.checksum_sha256)
 
 
 router = APIRouter(prefix="/api/runs/{run_id}", tags=["extraction"])
@@ -113,24 +108,26 @@ def run_extraction(body: ExtractionIn, run: Run = Depends(get_run),
     """Read fields out of one document, or out of every document in turn."""
     who.require_at_least("analyst", "running an extraction pass")
 
-    llm = GeminiExtractor()
+    llm = get_extractor()
     if not llm.available:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
-            "no extraction model is configured. Set GEMINI_API_KEY in the "
+            "no extraction model is configured. Set GROQ_API_KEY or GEMINI_API_KEY in the "
             "environment. Every other screen works without it; only reading "
             "new fields out of a document needs a model.")
 
     if body.document_id is not None:
         doc = db.get(Document, body.document_id)
-        if doc is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "no such document")
+        if doc is None or not belongs(db, run.run_id, doc.id):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "no such document in this case")
         targets = [doc]
     else:
-        targets = db.execute(
-            select(Document).order_by(Document.id)).scalars().all()
+        targets = documents_of(db, run.run_id)
 
-    readable = [d for d in targets if who.may_read(d.confidentiality)]
+    # The model runs on someone else's machine. Only public papers go to it,
+    # whoever is asking.
+    readable = [d for d in targets if who.may_read(d.confidentiality)
+                and may_send(llm, d)]
     skipped = [d.file_name for d in targets if d not in readable]
 
     pipeline = ExtractionPipeline(db, run.run_id, llm=llm)
@@ -151,7 +148,7 @@ def run_extraction(body: ExtractionIn, run: Run = Depends(get_run),
     db.commit()
     return {"reports": reports, "conflicts_opened": len(opened),
             "skipped_for_classification": skipped,
-            "cache": llm.cache_stats()}
+            "cache": cache_stats()}
 
 
 @router.post("/conflicts/scan")

@@ -1,7 +1,8 @@
 # Demonstration walkthrough
 
-Twelve minutes, with the Tonbo Imaging package. Run it in this order; each
-step exists because it proves a different claim.
+Fifteen minutes with the Tonbo Imaging package. Run it in this order; each step
+exists because it proves a different claim, and the three that matter most are
+all refusals.
 
 Before you start, open `GET /api/health` and read it aloud if the room is
 technical: it reports the policy file's hash, the field catalogue's digest and
@@ -14,9 +15,9 @@ what it is running against.
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest backend/tests -q          # 377 passed
+python -m pytest backend/tests -q           # 463 passed
 python -m backend.ocr_pass                  # reads the 3 scans, ~6 min, once
-python -m backend.demo --fresh              # builds a complete run, ~90 seconds
+python -m backend.demo --fresh              # a complete run, ~90 seconds
 uvicorn backend.main:app --port 8000
 cd frontend && npm run dev
 ```
@@ -24,174 +25,232 @@ cd frontend && npm run dev
 `ocr_pass` needs Tesseract on PATH (`winget install UB-Mannheim.TesseractOCR`).
 It caches to `storage/ocr/`, so it is a one-off; skip it and the three scanned
 documents stay registered, audited and unread, and the exception report says
-so. `--fresh` drops every table first: the document registry is global and
-deduped on checksum, so without it a run can be built on a classification made
-before a fix, which is a confusing thing to discover mid-demo.
+so. `--fresh` drops every case first — accounts survive — because the document
+registry is deduped on checksum, so without it a run can be built on a
+classification made before a fix, which is a confusing thing to discover
+mid-demo.
 
-`python -m backend.demo` registers the documents, reads every field, puts each
-reading through the gate, scans for conflicts, computes the appraisal, writes
-and reconciles the four outputs, and prints the scorecard. It is the whole
-pipeline, not a seeded database: run it live if you have the time, show its
-output if you do not.
+`python -m backend.demo` prints the whole pipeline, then tries three things
+that must fail and prints the refusal for each. **Read that last section of its
+output before the demo**; it is the script for sections 7 and 8 below.
 
-Add `--model` to read with Gemini instead of the hand annotations. Everything
-downstream is identical. **Do not make the live demo depend on it** — a quota
-or a dropped connection will cost you the slot. Run `--model` once beforehand
-and show the result; run the walkthrough from the annotations, which face the
-same gate.
+Sign-in details for the demo accounts are written to
+`storage/demo_credentials.txt`. There are four: `analyst`, `reviewer`,
+`approver`, `admin`. Have the reviewer and the approver passwords to hand —
+you will sign in as both.
+
+Add `--model` to read with the configured model instead of the hand
+annotations. **Do not make the live demo depend on it** — a quota or a dropped
+connection will cost you the slot. Run it once beforehand, and show
+`python -m backend.evaluate --live` output (section 9) for what the model
+actually does.
 
 ---
 
+## 0 · Sign in — 30 seconds
+
+There is no "role" dropdown and no default account. Sign in as `reviewer`.
+
+> "Identity here is a session, not a header. The old prototype let the browser
+> state its own role. This one doesn't read a name or a role from a request at
+> all — if you send one in the body, the request is rejected rather than
+> ignored. Every decision you see carries the account that made it."
+
 ## 1 · Documents — 1 minute
 
-Open **Documents**. Fifteen files, each with a SHA-256 checksum, a
-classification and a page count.
+Sixteen files, each with a SHA-256 checksum, a classification, and a
+publication date.
 
 > "Everything downstream names one of these files and a page in it. The
-> checksum is here so that a figure can be traced to the exact bytes it came
-> from, not to a file with the same name."
+> checksum is here so a figure traces to the exact bytes it came from, not to
+> a file with the same name."
 
-Point out that the Investment Policy extract and the Capital Market Exposure
-summary are marked **Confidential**, and that no field is read from them by
-the model. One field in the whole catalogue comes from a non-public document,
-and it is read locally.
+Point at the November results filing at the bottom:
 
-## 2 · Extraction — 3 minutes, and the heart of it
+> "This was filed on 5 November. The case's decision date is 15 October, the
+> day the offer opened, so this document is registered, checksummed and
+> audited — and takes no part in the appraisal. You cannot judge an October
+> decision with November's numbers, and the system will not let you do it by
+> accident."
 
-Open **Extraction**. Click any verified field. The right pane shows the actual
-PDF page with a box drawn round the sentence the figure came from.
+Point out that the policy extract and the exposure summary are
+**Confidential**, and that no field is read from them by any model.
 
-> "The model proposed this value. Before it was allowed in, deterministic code
-> went to the cited page, found the quoted sentence, and confirmed the number
-> is inside it. If any of those had failed, the value would be in the
-> exception report and not here."
+## 2 · Extraction, and the cell proof — 4 minutes, the heart of it
 
-Now show a field marked **not found** — `promoter_holding_post` is a good one.
+Click a verified field. The right pane shows the PDF page with a box round the
+sentence. Then read the line under the field detail:
+
+> "`508.80 sits in the row "Restated Profit for the period / year, net of tax"
+> and the FY2026 column, consolidated.` That is not the model talking. The
+> page's word coordinates were used to work out which row and which column the
+> figure sits in, and what period that column is headed with."
+
+**Now the demonstration the whole system is for.** In the correction box,
+offer `727.57` as the FY2026 profit, with the same page and the same quoted
+row — a figure that genuinely is printed on that page, one column across:
+
+> "Page 329, correct row, the number is in the quote. Everything a page-level
+> check tests, this passes."
+
+Submit it. It is refused:
+
+> *page 329 does not support 727.57 as Profit after tax, FY2026: 727.57 is the
+> FY2025 figure (column "March 31, 2025"), but FY2026 was asked for.*
+
+> "A reviewer gets no more trust than the model here. The correction went
+> through exactly the same gate, against the same page."
+
+Then show `promoter_holding_post`, marked **not found**:
 
 > "The prospectus prints this as a placeholder, because the selling
-> shareholders' individual portions are settled later. The system reports that
-> it is not stated. It does not estimate it, and the free-float check that
-> needs it is held for a person rather than concluded."
+> shareholders' portions are settled later. The system reports it is not
+> stated. It does not estimate, and the free-float check that needs it is held
+> for a person."
 
-**This is the slide to linger on.** The gate is a barrier, not a review: an
-unverified value cannot physically reach the workbook or the note. No
-confidence score overrides it.
+## 3 · Conflicts — 1 minute
 
-## 3 · Conflicts — 2 minutes
+If the run has none, say so and explain the mechanism: two documents, two
+values, field withheld from every output until a person chooses and types why.
 
-Open **Conflicts**. If the run has none, say so and explain the mechanism:
-
-> "When two documents state different values for one field, the field is
-> withheld from every output until a person picks one and types why. The
-> system never picks. Their choice is an audit event with their name on it."
-
-Then show the other half of the same mechanism, on **Extraction**: filter to
-`price_band_lower` and show it read three times — from the NSE filing, and
-from both price band advertisements.
-
-> "Two of those three are newspaper scans with no extractable text. They were
-> read by OCR, and then put through the same gate as everything else: the
-> sentence had to be found on the page and the figure had to be inside it.
-> All three agree. The system has not assumed they agree — it read all three
-> and compared them. Had they differed, the price band would be withheld and
-> this screen would be asking you to choose."
-
-If you want a live conflict, edit one value on the Extraction screen first; the
-field is withheld and the conflict appears.
+> "And a resolved conflict does not stay resolved if the evidence moves. A new
+> reading reopens it, and the earlier decision is superseded rather than
+> deleted."
 
 ## 4 · Calculations — 2 minutes
 
-Open **Calculations**. Click **Issue size** and walk the lineage tree back:
-metric → formula → input facts → verified quotes → pages.
+Click **Issue size** and walk the lineage: metric → formula → inputs →
+verified quotes → pages → the cell each figure sits in. At the bottom of the
+panel:
 
-> "Nothing here was computed by a model. This is exact decimal arithmetic over
-> verified facts, and every input is one click from the page it was read on."
+> "Evidence version `e61d69a9…`, policy `2026.10-redacted-extract`, released
+> in draft v1. If any input changes, that hash changes, and the draft and
+> every sign-off against it stop counting."
 
-Then show a **blocked** metric — `debt_to_equity`.
+Then a **blocked** metric:
 
-> "The engine refuses rather than estimating. A blocked metric carries the
-> reason, and the reason names the input it is missing."
+> "The engine refuses rather than estimating, and the reason names the input
+> it is missing."
 
-If you have a moment, open `total_issue_shares` and read its note. Tonbo is a
-pure offer for sale and the prospectus prints the fresh issue as "Not
-applicable" rather than as a zero; the engine derives the zero from the share
-counts before and after the offer, which the prospectus does print on one
-line, and says in the lineage that it did so.
+## 5 · Policy — 2 minutes
 
-## 5 · Policy — 1 minute
+Seven checks, four outcomes, each with its clause reference and the policy
+file's hash. Sign one conditional off with a reason, and point at what the
+system will not let you do:
 
-Open **Policy**. Seven checks, four outcomes, each with its clause reference
-and the policy file's hash.
+> "A conditional or a manual review can be accepted by a reviewer, on the
+> record, with a reason. A **failed** limit cannot. The limit belongs to the
+> policy, not to the person reading it."
 
-> "A conditional is not a pass and a manual review is not a failure. The
-> rating is BBB+ stable, which clears the floor — but it is a rating on the
-> bank facilities, not on the instrument being subscribed, so it is
-> conditional and says why."
+## 6 · Decision support — 3 minutes
 
-Note that three checks are held for a person. Two of them need the bank's own
-position, which no prospectus contains.
+Four things a committee asks that no metric answers.
 
-## 6 · Outputs — 2 minutes
+**Point in time.** Two dates side by side, and what became knowable between
+them — the November results and the Q2 numbers in them.
 
-Open **Outputs** and generate. Then read the reconciliation line:
+**Exposure.** Enter a bid. Every limit is tested, RBI's separately from the
+bank's own, and the binding one is named with the largest permitted bid in
+lots. Say the sentence on the amber banner out loud:
 
-> "After the workbook is written, every formula in it is read back out of the
-> saved file and re-derived in Python with exact decimal arithmetic. Eighty-six
-> of eighty-six matched. One divergence and the release is refused — the file
-> is left on disk for inspection but never recorded as a released version."
+> "These bank figures are simulated. Round numbers, ours, not AU's — they are
+> here to exercise the engine. And the RBI percentages are from secondary
+> summaries: the screen says they have not been checked against the Master
+> Circular, because they haven't."
 
-Open the generated workbook in Excel and hover a cell: the comment names the
-document, the page and the sentence. Open the IC Note and scroll to the
-Recommendation section — **it is empty**.
+**Questions for the analyst.** Revenue down 22.7%, profit down 30.1%, a loss
+in the quarter before the offer, ten customers at 77.8% of revenue.
 
-> "The system will not make, approve or execute an investment decision. That
-> section is for the committee."
+> "Each one names the figures it rests on and the pages they came from, and
+> each ends in questions, not a verdict. There is no score here and no
+> recommendation. The ones that say *not assessed* say so because this system
+> reads no verified field for them — litigation, related parties, audit
+> qualifications. Silence would read as a clean result."
 
-Regenerate to show v2 appearing beside v1. Nothing is overwritten.
+**Gross or net.** Enter `852.09` against the system's `852.18`:
 
-## 7 · Audit — 1 minute
+> "Not a contradiction — a different definition. 852.09 is the offer at the
+> cap price after the employee discount, and the verified facts account for
+> the 0.09 in full. The old prototype would have raised that as a conflict and
+> wasted a reviewer's afternoon."
 
-Open **Audit**. Every system and reviewer action, each event sealing the hash
-of the one before it. Export the CSV and show the integrity line at the top.
+## 7 · Outputs, and the approval refusals — 3 minutes
 
-If you want the strongest version of this: alter one row in the database and
-re-export. The chain reports where it broke.
+Still signed in as **reviewer**. The final release panel lists what is blocking
+it. Scroll to the bottom:
 
-## 8 · Scorecard — 2 minutes, and the close
+> *You cannot approve this release: only an account with the approver role can
+> approve a release; you are signed in as reviewer.*
 
-Open **Scorecard**. Seven criteria, each with its method, its denominator and
-its caveats.
+Sign out, sign in as **approver**, and try with items still open:
 
-> "Numbers a system reports about itself are the easiest numbers in any system
-> to make flattering, so none of these is shown without the method beside it."
+> "Six items stand between this draft and a final release. Nothing is
+> hand-waved; each is listed, and each says whether a reviewer may sign it off
+> or whether it must be fixed."
 
-Three things to say, in this order:
+Sign the open items off as the reviewer, then approve as the approver. The
+versions table now shows v2 marked **FINAL APPROVED** beside v1 **DRAFT**.
+Open the workbook: the Word note carries a DRAFT watermark until it is
+approved, and the file names say `_DRAFT` and `_FINAL`.
 
-1. **Extraction accuracy is counted over every annotated field**, and a field
-   the system failed to read counts against it. Not "of the fields we
-   returned, how many were right" — that definition lets a system score well
-   by returning almost nothing.
+> "The approver could not be one of the people who prepared the case. If they
+> had corrected a field or signed an item off, the system would have refused
+> them by name — and recorded the refusal."
 
-2. **Productivity reports as *not measured*.** The baseline is a person's
+One more, if there is time: regenerate the draft after approving. The evidence
+hash moves and every sign-off is no longer current.
+
+## 8 · Audit — 1 minute
+
+Every action, each event sealing the hash of the one before it, including the
+three refusals you just triggered. Download the **audit package**: evidence,
+decisions, sign-offs, lineage, the policy file, the outputs, and a `verify.py`
+that recomputes the chain and the checksums with no part of this system
+running.
+
+```
+15 files, 112 audit events
+VERIFIED: nothing has been altered
+```
+
+> "An inspector takes that zip and checks our work on their own machine."
+
+## 9 · Scorecard — 2 minutes, and the close
+
+Three things, in this order.
+
+1. **Extraction accuracy reads *not measured* on this run.** Say why:
+
+   > "This case was seeded from our own hand annotations. Reporting accuracy
+   > against the answer key the readings came from would be marking our own
+   > homework, so the system refuses the number."
+
+2. Scroll to **Measured accuracy** — the live figures, from
+   `python -m backend.evaluate --live`:
+
+   > "Forty-six fields, read live. Twenty-two correct and accepted. Ten wrong
+   > readings stopped, including the model offering ₹727.57 Mn and the June
+   > quarter's loss where FY2026 was asked for. Nine **correct** readings
+   > refused by checks of ours that are too strict — that is our defect, and
+   > it costs coverage, not correctness. And separately, with no model at all:
+   > eighty-three wrong neighbouring figures offered to the gate, none
+   > accepted."
+
+   Add the caveat before anyone asks for it: one issuer, and the prompt was
+   tuned while looking at this prospectus.
+
+3. **Productivity reports as *not measured*.** The baseline is a person's
    hours, which this system cannot observe and will not estimate. Say what the
    team actually timed, if you timed it.
 
-3. Scroll to **Against the hand annotations**. Forty-eight fields read by hand
-   and pushed through the same gate as the model's readings.
+Finish on the sample workbook:
 
-> "A hand annotation gets no privilege for being human. Building the benchmark
-> this way found seven real defects in our own system that no unit test had
-> caught — and four annotations that were themselves wrong, where the gate was
-> right to refuse them."
-
-Finish on the two contradictions:
-
-> "It also found two figures in the sample output supplied with this case that
-> the prospectus contradicts: net worth of ₹610.84 crore where the RHP states
-> ₹553.159 crore, and NAV of 106.64 where the RHP states 96.57. Both are on
-> printed page 428. We are not claiming the sample is wrong about the company.
-> We are showing that the system noticed, cited the page, and refused to
-> quietly reconcile the difference."
+> "It also found a figure in the sample output supplied with this case that the
+> prospectus contradicts: net worth of ₹610.84 crore where the RHP states
+> ₹553.159 crore, on printed page 428. The sample note has it right. We are
+> not claiming the sample is wrong about the company — we are showing that the
+> system noticed, cited the page, and refused to quietly reconcile the
+> difference."
 
 ---
 
@@ -199,17 +258,26 @@ Finish on the two contradictions:
 
 | | |
 |---|---|
+| **Signed out unexpectedly** | The session lasts eight hours and does not survive a restart of the API. Sign in again. |
 | **A screen is empty** | The run has no verified readings. Run `python -m backend.demo --run <new-name>` and open that run. |
 | **Generate is refused with a 409** | `NothingToRelease` — nothing has cleared the gate in this run. Expected on a brand-new run; use the demo run. |
 | **A download is refused with a 409** | The file on disk no longer matches its recorded checksum. This is the system working. Regenerate. |
+| **Approval is refused** | Read the reason aloud; it is the demonstration, not a fault. |
 | **The model errors or rate-limits** | Drop `--model`. The annotations run through the same gate and the demo is unaffected. |
-| **The exposure screen 403s** | You are in the analyst role. That document is classified confidential; switch the role in the header. Worth doing deliberately in front of the room. |
+| **The exposure panel 403s** | You are signed in as the analyst. That position is confidential. Worth doing deliberately in front of the room. |
 
 ## What not to claim
 
 - Do not say the system decides, recommends, or approves. It does not, and the
   IC Note's empty Recommendation section is the proof.
+- Do not present the bank's exposure position as real. It is simulated, the
+  screen says so, and saying otherwise in a room with treasury people in it
+  would be the worst mistake available.
+- Do not present the RBI limits as verified. They are from secondary summaries
+  and are marked unconfirmed in the file.
+- Do not quote the live accuracy as a general figure. It is one issuer, with a
+  prompt tuned on that issuer.
 - Do not quote a productivity figure the team has not timed.
 - Do not describe the narrative sections of the IC Note as generated analysis.
-  They ship as drafting prompts, are labelled AI DRAFT where a model is used
-  at all, and are excluded from the completeness count.
+  They ship as drafting prompts, are labelled AI DRAFT where a model is used at
+  all, and are excluded from the completeness count.

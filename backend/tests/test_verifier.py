@@ -123,30 +123,25 @@ class TestRejects:
         assert not r.passed
 
 
-class TestAmbiguousRows:
+class TestMultiPeriodRows:
     """A restated-financials row carries one column per period. Finding the
     number in the row does not prove it came from the right column, so the
-    field is flagged for a reviewer rather than trusted silently."""
+    column heading has to say so."""
 
-    def test_multi_period_row_is_flagged(self, gate):
-        # the restated row reads "(177.37) 508.80 727.57 685.43" - four
-        # periods on one line, of which only one is FY2026
+    def test_the_right_column_is_proven(self, gate):
+        # the restated row reads "(177.37) 508.80 727.57 685.43"
         r = gate()
-        assert r.passed, "the figure really is on the page"
-        assert r.ambiguous_row
-        assert "727.57" in r.candidate_numbers
+        assert r.passed and not r.ambiguous_row
+        assert r.cell["status"] == "proven" and r.cell["period"] == "FY2026"
 
-    def test_an_advisory_does_not_fail_the_gate(self, gate):
-        r = gate()
-        assert r.passed and r.failed_check is None and r.advisories
+    @pytest.mark.parametrize("value", ["727.57", "685.43"])
+    def test_another_column_is_refused(self, gate, value):
+        r = gate(value=value)
+        assert not r.passed and r.failed_check == "cell_period"
 
-    def test_an_advisory_does_not_mask_a_real_failure(self, gate):
+    def test_the_period_claimed_is_checked_first(self, gate):
         r = gate(period="FY2024")
         assert not r.passed and r.failed_check == "period_matches"
-
-    def test_flag_is_reported(self, gate):
-        d = gate().to_dict()
-        assert d["ambiguous_row"] is True and d["advisories"]
 
 
 class TestGateReport:

@@ -113,14 +113,14 @@ def test_pe_at_both_bands(built):
 
 
 def test_price_to_book(built):
-    # 700 / 106.64
-    assert built.metric("price_to_book").display() == "6.56x"
+    # 700 / 96.57
+    assert built.metric("price_to_book").display() == "7.25x"
 
 
 def test_ronw_uses_unrounded_inputs(built):
-    # 50.880 / 610.840 x 100
+    # 50.880 / 553.159 x 100
     m = built.metric("ronw")
-    assert m.ok and m.display() == "8.33%"
+    assert m.ok and m.display() == "9.20%"
 
 
 def test_a_missing_input_blocks_rather_than_omits(built):

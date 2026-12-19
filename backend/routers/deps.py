@@ -1,10 +1,10 @@
 """Shared dependencies: the session, who is asking, and what they may see.
 
-Access control here is deliberately small but real. The package this system
-was built against classifies two of its documents as confidential, and the
-governance note forbids exposing them beyond the authorised purpose. So the
-rule is enforced where the content leaves the process -- page images, quoted
-sentences, downloads -- rather than being left to the client to respect.
+Identity comes from a signed-in session and nowhere else. A header or a body
+field that names a person or a role is not read at all, so there is nothing
+to forge. Document classification is then enforced where content leaves the
+process -- page images, quoted sentences, downloads -- rather than being left
+to the client to respect.
 """
 
 from __future__ import annotations
@@ -13,12 +13,10 @@ from fastapi import Depends, Header, HTTPException, Path, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.config import settings
 from backend.db import get_db
-from backend.models.core import Confidentiality, Document, Run
-
-#: Roles, least privileged first.
-ROLES = ["analyst", "reviewer", "admin"]
+from backend.models.core import Confidentiality, Document, Run, User
+from backend.services import auth
+from backend.services.auth import ROLES
 
 #: The lowest role that may read a document's contents.
 MAY_READ: dict[Confidentiality, str] = {
@@ -30,9 +28,23 @@ MAY_READ: dict[Confidentiality, str] = {
 
 
 class Caller:
-    def __init__(self, role: str, name: str):
-        self.role = role
-        self.name = name
+    """The person behind the session token, as the user record names them."""
+
+    def __init__(self, user: User, token: str = ""):
+        self.user = user
+        self.token = token
+
+    @property
+    def id(self) -> int:
+        return self.user.id
+
+    @property
+    def role(self) -> str:
+        return self.user.role
+
+    @property
+    def name(self) -> str:
+        return self.user.display_name
 
     @property
     def level(self) -> int:
@@ -58,17 +70,18 @@ class Caller:
                 f"{action} requires the {role} role or above")
 
 
-def caller(
-    x_prospect_role: str = Header(default="analyst"),
-    x_prospect_user: str = Header(default=""),
-) -> Caller:
-    role = (x_prospect_role or "analyst").strip().lower()
-    if role not in ROLES:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST,
-                            f"unknown role {role!r}; expected one of "
-                            f"{', '.join(ROLES)}")
-    return Caller(role, (x_prospect_user or "").strip()
-                  or settings.default_reviewer)
+def caller(authorization: str = Header(default=""),
+           db: Session = Depends(get_db)) -> Caller:
+    scheme, _, token = authorization.partition(" ")
+    token = token.strip()
+    user = (auth.user_for(db, token)
+            if scheme.lower() == "bearer" and token else None)
+    if user is None:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            "sign in to continue; this request carries no valid session",
+            headers={"WWW-Authenticate": "Bearer"})
+    return Caller(user, token)
 
 
 def get_run(run_id: str = Path(...), db: Session = Depends(get_db)) -> Run:

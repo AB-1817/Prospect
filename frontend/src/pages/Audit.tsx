@@ -7,7 +7,8 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { api, getIdentity } from "../lib/api";
+import { api, saveFile } from "../lib/api";
+import { useCanReview } from "../lib/session";
 import type { AuditRow, Chain } from "../lib/types";
 import {
   Button,
@@ -23,6 +24,7 @@ export function Audit({ runId }: { runId: string }) {
   const [chain, setChain] = useState<Chain | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const canReview = useCanReview();
 
   const load = useCallback(() => {
     api
@@ -48,24 +50,10 @@ export function Audit({ runId }: { runId: string }) {
     }
   }
 
-  function exportCsv() {
-    const identity = getIdentity();
-    fetch(`/api/runs/${runId}/audit/export`, {
-      headers: {
-        "X-Prospect-Role": identity.role,
-        "X-Prospect-User": identity.name,
-      },
-    })
-      .then((response) => response.blob())
-      .then((blob) => {
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement("a");
-        anchor.href = url;
-        anchor.download = `audit_${runId}.csv`;
-        anchor.click();
-        URL.revokeObjectURL(url);
-      })
-      .catch((cause: Error) => setError(cause.message));
+  function save(path: string, name: string) {
+    saveFile(`/api/runs/${runId}/${path}`, name).catch((cause: Error) =>
+      setError(cause.message),
+    );
   }
 
   return (
@@ -80,7 +68,18 @@ export function Audit({ runId }: { runId: string }) {
             <Button onClick={verify} disabled={checking}>
               {checking ? "Recomputing…" : "Verify now"}
             </Button>
-            <Button onClick={exportCsv}>Export CSV</Button>
+            <Button onClick={() => save("audit/export", `audit_${runId}.csv`)}>
+              Export CSV
+            </Button>
+            {canReview && (
+              <Button
+                variant="primary"
+                title="Evidence, calculations, sign-offs and a script that checks them without this system"
+                onClick={() => save("audit-package", `audit_package_${runId}.zip`)}
+              >
+                Audit package
+              </Button>
+            )}
           </div>
         }
       >

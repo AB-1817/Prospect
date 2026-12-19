@@ -155,14 +155,21 @@ export function Calculations({ runId }: { runId: string }) {
                   </div>
                   <div className="mt-1 flex items-center gap-2">
                     <ProvenanceLabel
-                      kind={node.origin === "reviewer" ? "assumed" : "extracted"}
+                      kind={node.origin === "reviewer" ? "assumed" : node.origin === "derived" ? "calculated" : "extracted"}
                     />
                     <span className="text-[11px] text-slate-500">
                       {node.origin === "reviewer"
                         ? `decided by ${node.reviewer}`
-                        : `${node.document}${node.page !== null ? ` p.${node.page}` : ""}`}
+                        : node.origin === "derived"
+                          ? "worked out from the other verified figures"
+                          : `${node.document}${node.page !== null ? ` p.${node.page}` : ""}`}
                     </span>
                   </div>
+                  {node.cell && (
+                    <p className="mt-1 text-[11px] text-calculated">
+                      {node.cell.reason}
+                    </p>
+                  )}
                   {node.quote && (
                     <p className="mt-1 text-[11px] italic text-slate-500">
                       &ldquo;{node.quote.slice(0, 180)}&rdquo;
@@ -192,6 +199,24 @@ export function Calculations({ runId }: { runId: string }) {
                 </li>
               ))}
             </ol>
+            <dl className="space-y-1 border-t border-slate-150 px-4 py-3 text-[11px] text-slate-600">
+              <div>
+                Evidence version <Mono>{lineage.evidence_hash.slice(0, 12)}</Mono>
+                {lineage.decision_date && `, as known on ${lineage.decision_date}`}
+              </div>
+              <div>
+                Policy {lineage.policy.version} <Mono>{lineage.policy.hash}</Mono>
+                {lineage.policy.checks.length > 0 &&
+                  `, used by: ${lineage.policy.checks.map((c) => `${c.name} (${c.status})`).join("; ")}`}
+              </div>
+              <div>
+                {lineage.releases.length === 0
+                  ? "No release uses this evidence version yet."
+                  : `Released in: ${lineage.releases
+                      .map((r) => `${r.status} v${r.version}`)
+                      .join(", ")}`}
+              </div>
+            </dl>
           </Card>
         ) : (
           <Card>

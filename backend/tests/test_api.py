@@ -3,28 +3,28 @@
 from __future__ import annotations
 
 import pytest
-from fastapi.testclient import TestClient
 
-from backend.db import get_db
-from backend.main import app
-from backend.models.core import Conflict, Confidentiality, Document, ExtractedField, Run
-from backend.tests.conftest import RUN, SYNTHETIC_REVENUE, add_fields
+from backend.config import settings
+from backend.models.core import (
+    Conflict,
+    Confidentiality,
+    Document,
+    DocumentType,
+    ExtractedField,
+    RunDocument,
+)
+from backend.tests.conftest import RUN
+from backend.tests.test_trust import REASON
 
-ANALYST = {"X-Prospect-Role": "analyst", "X-Prospect-User": "An Analyst"}
-REVIEWER = {"X-Prospect-Role": "reviewer", "X-Prospect-User": "A Reviewer"}
-ADMIN = {"X-Prospect-Role": "admin", "X-Prospect-User": "An Admin"}
+ANALYST = {"Authorization": "Bearer token-analyst"}
+REVIEWER = {"Authorization": "Bearer token-reviewer"}
 
 
 @pytest.fixture
-def client(tonbo_full):
-    """The app, talking to the seeded in-memory database."""
-    tonbo_full.add(Run(run_id=RUN, issuer="Tonbo Imaging India Limited",
-                       stage="extraction"))
-    tonbo_full.commit()
-    app.dependency_overrides[get_db] = lambda: tonbo_full
-    with TestClient(app) as test_client:
-        yield test_client
-    app.dependency_overrides.clear()
+def client(api, people):
+    """Signed in as a reviewer unless a test says otherwise."""
+    api.headers.update(REVIEWER)
+    return api
 
 
 # ---------------------------------------------------------------- meta
@@ -32,7 +32,7 @@ def client(tonbo_full):
 def test_health_reports_what_is_configured(client):
     body = client.get("/api/health").json()
     assert body["status"] == "ok"
-    assert body["catalogue"]["fields"] == 49
+    assert body["catalogue"]["fields"] == 55
     assert body["policy"]["rules"] == 7
     assert "configured" in body["model"]
 
@@ -98,13 +98,15 @@ def test_fields_can_be_filtered_and_a_bad_filter_is_rejected(client):
 
 def test_the_catalogue_shows_what_has_not_been_read(client):
     body = client.get(f"/api/runs/{RUN}/catalogue").json()
-    assert len(body["fields"]) == 49
+    assert len(body["fields"]) == 55
     keys = {f["key"] for f in body["fields"]}
     read = {r["field_key"] for r in client.get(f"/api/runs/{RUN}/fields").json()}
     assert keys - read, "the catalogue should exceed what the run has read"
 
 
-def test_extraction_without_a_model_says_so_plainly(client):
+def test_extraction_without_a_model_says_so_plainly(client, monkeypatch):
+    monkeypatch.setattr(settings, "groq_api_key", "")
+    monkeypatch.setattr(settings, "gemini_api_key", "")
     reply = client.post(f"/api/runs/{RUN}/extraction", json={}, headers=ANALYST)
     assert reply.status_code == 503
     assert "GEMINI_API_KEY" in reply.json()["detail"]
@@ -164,28 +166,20 @@ def test_a_snapshot_needs_a_reviewer(client):
                        headers=REVIEWER).status_code == 200
 
 
-def test_a_check_can_be_signed_off_once_snapshotted(client):
-    client.post(f"/api/runs/{RUN}/checks/snapshot", headers=REVIEWER)
+def test_a_check_can_be_signed_off(client):
     reply = client.post(
-        f"/api/runs/{RUN}/checks/rating_floor/note",
-        json={"reviewer_note": "Confirmed with the rating agency that the "
-                               "rating covers the instrument."},
-        headers=REVIEWER)
-    assert reply.status_code == 200
+        f"/api/runs/{RUN}/signoffs",
+        json={"kind": "check", "item_key": "rating_floor",
+              "rationale": "Confirmed with the rating agency that the rating "
+                           "covers the instrument."})
+    assert reply.status_code == 201
     rows = client.get(f"/api/runs/{RUN}/checks").json()
     note = next(r for r in rows if r["rule_id"] == "rating_floor")
     assert "rating agency" in note["reviewer_note"]
+    assert note["signed_off_by"] == "Reviewer Person"
 
     events = client.get(f"/api/runs/{RUN}/audit").json()
     assert any(e["action"] == "policy.signed_off" for e in events)
-
-
-def test_signing_off_before_a_snapshot_explains_itself(client):
-    reply = client.post(f"/api/runs/{RUN}/checks/rating_floor/note",
-                        json={"reviewer_note": "looks fine to me"},
-                        headers=REVIEWER)
-    assert reply.status_code == 404
-    assert "store them before signing one off" in reply.json()["detail"]
 
 
 # -------------------------------------------------------------- review
@@ -237,10 +231,12 @@ def test_resolving_twice_is_refused(client, tonbo_full):
     reading = tonbo_full.query(ExtractedField).filter_by(
         field_key="face_value").one()
     tonbo_full.add(Conflict(run_id=RUN, field_key="face_value",
-                            label="Face value", candidates=[], resolved=False))
+                            label="Face value",
+                            candidates=[{"field_id": reading.id, "value": "2"}],
+                            resolved=False))
     tonbo_full.commit()
     cid = client.get(f"/api/runs/{RUN}/conflicts").json()[0]["id"]
-    payload = {"chosen_field_id": reading.id, "rationale": "RHP is the source."}
+    payload = {"chosen_field_id": reading.id, "rationale": "The prospectus is the authoritative source."}
     assert client.post(f"/api/runs/{RUN}/conflicts/{cid}/resolve",
                        json=payload, headers=REVIEWER).status_code == 200
     assert client.post(f"/api/runs/{RUN}/conflicts/{cid}/resolve",
@@ -249,31 +245,53 @@ def test_resolving_twice_is_refused(client, tonbo_full):
 
 def test_a_decision_must_actually_decide_something(client):
     reply = client.post(f"/api/runs/{RUN}/fields/pat_fy26/decision",
-                        json={"rationale": "I have looked at this."},
+                        json={"rationale": REASON},
                         headers=REVIEWER)
     assert reply.status_code == 422
-    assert "either choose" in reply.json()["detail"]
+    assert "exactly one of the two" in reply.json()["detail"]
 
 
-def test_a_numeric_correction_must_state_its_unit(client):
-    reply = client.post(f"/api/runs/{RUN}/fields/pat_fy26/decision",
-                        json={"override_value": "51.2",
-                              "rationale": "Read the page again."},
-                        headers=REVIEWER)
+BAND = "Price Band: Rs. 665 to Rs. {} per Equity Share of face value of Rs. 2 each"
+
+
+@pytest.fixture
+def band(client, tonbo_full, tmp_path):
+    """An addendum that states a revised band, one page per revision."""
+    import fitz
+    pdf = fitz.open()
+    for top in ("710", "720"):
+        pdf.new_page().insert_text((40, 80), BAND.format(top), fontsize=9)
+    pdf.save(tmp_path / "addendum.pdf")
+    doc = Document(doc_id="ADD-1", file_name="addendum.pdf",
+                   stored_path=str(tmp_path / "addendum.pdf"),
+                   doc_type=DocumentType.RHP, checksum_sha256="8" * 64, page_count=2)
+    tonbo_full.add(doc)
+    tonbo_full.flush()
+    tonbo_full.add(RunDocument(run_id=RUN, document_id=doc.id))
+    tonbo_full.commit()
+
+    def send(top, page, why=REASON, unit="INR"):
+        return client.post(
+            f"/api/runs/{RUN}/fields/price_band_upper/decision",
+            json={"override_value": top, "override_unit": unit, "rationale": why,
+                  "evidence": {"document_id": doc.id, "page": page,
+                               "quote": BAND.format(top)}})
+    return send
+
+
+def test_a_numeric_correction_must_state_its_unit(band):
+    reply = band("710", 1, unit=None)
     assert reply.status_code == 422
     assert "crore becomes a million" in reply.json()["detail"]
 
 
-def test_a_correction_moves_every_number_downstream(client):
+def test_a_correction_moves_every_number_downstream(client, band):
     before = client.get(f"/api/runs/{RUN}/metrics").json()
     assert next(m for m in before
                 if m["key"] == "market_cap_upper")["value"] == "4009.747"
 
-    reply = client.post(f"/api/runs/{RUN}/fields/price_band_upper/decision",
-                        json={"override_value": "710", "override_unit": "INR",
-                              "rationale": "The band was revised upward."},
-                        headers=REVIEWER)
-    assert reply.status_code == 201
+    reply = band("710", 1)
+    assert reply.status_code == 201, reply.text
 
     after = client.get(f"/api/runs/{RUN}/metrics").json()
     assert next(m for m in after
@@ -287,17 +305,16 @@ def test_a_correction_moves_every_number_downstream(client):
     events = client.get(f"/api/runs/{RUN}/audit").json()
     event = next(e for e in events if e["action"] == "field.corrected")
     assert event["after_value"] == "710"
-    assert event["actor"] == "A Reviewer"
+    assert event["actor"] == "Reviewer Person"
+    assert event["source_ref"] == "ADD-1 p.1"
 
 
-def test_a_second_correction_supersedes_the_first(client):
-    for value, why in [("710", "first reading of the band"),
-                       ("720", "corrected again from the advertisement")]:
-        client.post(f"/api/runs/{RUN}/fields/price_band_upper/decision",
-                    json={"override_value": value, "override_unit": "INR",
-                          "rationale": why}, headers=REVIEWER)
+def test_a_second_correction_supersedes_the_first(client, band):
+    assert band("710", 1).status_code == 201
+    assert band("720", 2).status_code == 201
     decisions = client.get(f"/api/runs/{RUN}/decisions").json()
     assert len(decisions) == 2, "the earlier decision is kept, not replaced"
+    assert [d["superseded"] for d in decisions] == [True, False]
     metrics = client.get(f"/api/runs/{RUN}/metrics").json()
     assert next(m for m in metrics
                 if m["key"] == "market_cap_upper")["value"] == "4124.3112"
@@ -322,11 +339,12 @@ def test_documents_are_listed_with_checksums(client):
 def test_a_confidential_document_is_listed_but_not_read(client, tonbo_full):
     doc = Document(doc_id="POLICY-001", file_name="Equity_Investments_IPO_Extract.pdf",
                    stored_path="storage/documents/dd/policy.pdf",
-                   doc_type=__import__("backend.models.core", fromlist=["x"]
-                                       ).DocumentType.POLICY,
+                   doc_type=DocumentType.POLICY,
                    confidentiality=Confidentiality.CONFIDENTIAL,
                    checksum_sha256="d" * 64, page_count=13, is_scanned=True)
     tonbo_full.add(doc)
+    tonbo_full.flush()
+    tonbo_full.add(RunDocument(run_id=RUN, document_id=doc.id))
     tonbo_full.commit()
 
     listed = client.get(f"/api/runs/{RUN}/documents", headers=ANALYST).json()
@@ -342,9 +360,8 @@ def test_a_confidential_document_is_listed_but_not_read(client, tonbo_full):
 def test_the_exposure_summary_is_gated_behind_a_reviewer(client):
     assert client.get(f"/api/runs/{RUN}/exposure",
                       headers=ANALYST).status_code == 403
-    body = client.get(f"/api/runs/{RUN}/exposure", headers=REVIEWER).json()
-    assert body["utilised_cr"] == "902.71"
-    assert body["implied_net_worth"]["note"].startswith("net worth is not stated")
+    reply = client.get(f"/api/runs/{RUN}/exposure")
+    assert reply.status_code == 404, "this case has no exposure summary"
 
 
 # -------------------------------------------------------------- outputs

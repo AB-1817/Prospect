@@ -23,6 +23,10 @@ export interface DocumentRow {
   ingested_at: string;
   rank: number;
   readable: boolean;
+  published_on: string | null;
+  published_basis: string | null;
+  admissible: boolean;
+  excluded_because: string;
 }
 
 export type FieldStatus =
@@ -87,6 +91,7 @@ export interface ConflictRow {
   suggested_reason: string;
   gap_pct: number | null;
   resolved: boolean;
+  reopened: number;
   decision_id: number | null;
   created_at: string;
 }
@@ -125,6 +130,9 @@ export interface LineageNode {
   bbox: BBox | null;
   reviewer: string;
   rationale: string;
+  checksum: string;
+  published_on: string | null;
+  cell: CellProof | null;
 }
 
 export interface Lineage {
@@ -137,6 +145,15 @@ export interface Lineage {
   status: string;
   blocked_reason: string | null;
   inputs: LineageNode[];
+  note: string;
+  evidence_hash: string;
+  decision_date: string | null;
+  policy: {
+    version: string;
+    hash: string;
+    checks: Array<{ rule_id: string; name: string; status: CheckStatus; clause: string }>;
+  };
+  releases: ReleaseRow[];
 }
 
 export type CheckStatus =
@@ -159,9 +176,12 @@ export interface CheckRow {
   policy_version: string;
   policy_hash: string;
   reviewer_note: string | null;
+  signed_off_by: string | null;
 }
 
 export interface ExceptionRow {
+  key: string;
+  signed_off_by: string | null;
   category: string;
   severity: "high" | "medium" | "low";
   subject: string;
@@ -188,6 +208,8 @@ export interface OutputRow {
   policy_hash: string | null;
   model_name: string | null;
   created_at: string;
+  release_id: number | null;
+  status: "draft" | "approved";
 }
 
 export interface AuditRow {
@@ -219,6 +241,8 @@ export interface RunRow {
   stage: string;
   model_name: string | null;
   policy_hash: string | null;
+  decision_date: string | null;
+  data_origin: "model" | "seeded" | "mixed" | "none";
   created_at: string;
   documents: number;
   verified_fields: number;
@@ -334,4 +358,153 @@ export interface GoldSetBody {
   unannotated: number;
   accuracy_pct: string | null;
   rows: GoldRow[];
+}
+
+/** Which row, column and period the page itself gives a figure. */
+export interface CellProof {
+  status: string;
+  reason: string;
+  period: string | null;
+  basis: string | null;
+  row_label: string;
+  column_label: string;
+  unit: string | null;
+}
+
+export interface ReleaseRow {
+  id: number;
+  version: number;
+  status: "draft" | "approved" | "superseded";
+  evidence_hash: string;
+  policy_hash: string;
+  policy_version: string;
+  decision_date: string | null;
+  created_by: string;
+  created_at: string;
+  approved_by: string | null;
+  approved_at: string | null;
+  approval_note: string | null;
+}
+
+export interface Readiness {
+  ready: boolean;
+  blockers: Array<{
+    kind: string;
+    key: string;
+    title: string;
+    detail: string;
+    can_sign_off: boolean;
+  }>;
+  evidence_hash: string;
+  policy_hash: string;
+  policy_version: string;
+  decision_date: string | null;
+  draft: ReleaseRow | null;
+  you_may_approve: boolean;
+  why_not: string | null;
+}
+
+export interface PointInTime {
+  decision_date: string | null;
+  views: Array<{
+    as_of: string;
+    facts: number;
+    metrics_computed: number;
+    documents: Array<{
+      file_name: string;
+      published_on: string | null;
+      used: boolean;
+      why_not: string;
+    }>;
+  }>;
+  changes: Array<{
+    from: string;
+    to: string;
+    added: Record<string, string>;
+    changed: Record<string, [string, string]>;
+  }>;
+}
+
+export interface Capacity {
+  bid_cr: string;
+  within_every_limit: boolean;
+  breaches: string[];
+  untested: string[];
+  binding: string | null;
+  maximum_bid: { lots: string; shares: string; value_cr: string } | null;
+  limits: Array<{
+    id: string;
+    kind: string;
+    name: string;
+    formula: string;
+    ceiling: string | null;
+    used: string | null;
+    after: string | null;
+    headroom: string | null;
+    status: "within" | "breach" | "not tested";
+    simulated: boolean;
+  }>;
+  simulated: boolean;
+  regulation_confirmed: boolean;
+}
+
+export interface RiskFlag {
+  key: string;
+  title: string;
+  status: "raised" | "clear" | "not_assessed";
+  attention: string;
+  finding: string;
+  formula: string;
+  inputs: Array<{ label: string; value: string; page: number | null }>;
+  questions: string[];
+  caveat: string;
+}
+
+export interface Explained {
+  kind: string;
+  detail: string;
+  definitions: Array<{ key: string; label: string; value: string; formula: string }>;
+}
+
+export interface Timeline {
+  milestones: Record<string, string>;
+  events: Array<{ label: string; date: string | null; source: string }>;
+  tranches: Array<{
+    share_pct: string;
+    free_on: string;
+    locked: boolean;
+    days_left: number;
+    shares: string | null;
+  }>;
+  price_is_assumed: boolean;
+  stop_loss_price: string | null;
+  alert: { price: string; triggered: boolean; message?: string } | null;
+  note: string;
+}
+
+export interface Evaluation {
+  measured: boolean;
+  note?: string;
+  measured_at?: string;
+  issuers?: number;
+  gate?: {
+    annotations_passed: number;
+    wrong_figures_offered: number;
+    wrong_figures_accepted: number;
+  };
+  live?: {
+    model: string;
+    second_model: string | null;
+    fields: number;
+    not_run: number;
+    correct: number;
+    wrong_accepted: number;
+    wrong_refused: number;
+    right_refused: number;
+    not_found: number;
+    coverage_pct: string | null;
+    accepted_that_are_right_pct: string | null;
+    seconds: number;
+    rows: Array<{ key: string; outcome: string; read: string | null; expected: string; reason: string }>;
+  };
 }

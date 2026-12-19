@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
@@ -12,15 +13,15 @@ from backend.db import get_db
 from backend.models.core import (
     AuditEvent,
     Conflict,
-    Document,
     ExtractedField,
     Run,
+    RunDocument,
     VerificationStatus,
 )
 from backend.routers.deps import Caller, caller, get_run
-from backend.schemas.api import ChainOut, RunCreate, RunOut, RunSummary
-from backend.services import audit
-from backend.services.engine import appraisal as appraisal_mod
+from backend.schemas.api import ChainOut, DecisionDateIn, RunCreate, RunOut, RunSummary
+from backend.services import audit, case, rationale
+from backend.services.extractor.annotations import ANNOTATOR
 from backend.services.output import exception_gen
 from backend.services.policy.engine import load_policy
 
@@ -30,7 +31,8 @@ router = APIRouter(prefix="/api/runs", tags=["runs"])
 def _counts(db: Session, run_id: str) -> dict:
     return {
         "documents": db.execute(
-            select(func.count()).select_from(Document)).scalar_one(),
+            select(func.count()).select_from(RunDocument).where(
+                RunDocument.run_id == run_id)).scalar_one(),
         "verified_fields": db.execute(
             select(func.count()).select_from(ExtractedField).where(
                 ExtractedField.run_id == run_id,
@@ -44,9 +46,23 @@ def _counts(db: Session, run_id: str) -> dict:
     }
 
 
+def _origin(db: Session, run_id: str) -> str:
+    """Were these readings made by a model, or seeded from hand annotations?"""
+    names = {n for n, in db.execute(select(ExtractedField.model_name).where(
+        ExtractedField.run_id == run_id).distinct())}
+    seeded = {n for n in names if n in (ANNOTATOR, "seed")}
+    if not names:
+        return "none"
+    if seeded == names:
+        return "seeded"
+    return "mixed" if seeded else "model"
+
+
 def _out(db: Session, run: Run) -> RunOut:
     return RunOut(run_id=run.run_id, issuer=run.issuer, stage=run.stage,
                   model_name=run.model_name, policy_hash=run.policy_hash,
+                  decision_date=run.decision_date,
+                  data_origin=_origin(db, run.run_id),
                   created_at=run.created_at, **_counts(db, run.run_id))
 
 
@@ -59,13 +75,40 @@ def create_run(body: RunCreate, db: Session = Depends(get_db),
                             f"a run named {run_id!r} already exists")
     policy = load_policy()
     run = Run(run_id=run_id, issuer=body.issuer, stage="documents",
-              policy_hash=policy.hash)
+              policy_hash=policy.hash,
+              decision_date=_date(body.decision_date))
     db.add(run)
     db.flush()
     audit.record(db, run_id, "run.created", actor=who.name, actor_kind="human",
                  subject=body.issuer,
                  payload={"policy_version": policy.version,
-                          "policy_hash": policy.hash})
+                          "policy_hash": policy.hash,
+                          "decision_date": run.decision_date})
+    db.commit()
+    return _out(db, run)
+
+
+def _date(text: str | None) -> str | None:
+    if text is None:
+        return None
+    try:
+        return date.fromisoformat(text).isoformat()
+    except ValueError:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            f"{text} is not a calendar date") from None
+
+
+@router.put("/{run_id}/decision-date", response_model=RunOut)
+def set_decision_date(body: DecisionDateIn, run: Run = Depends(get_run),
+                      db: Session = Depends(get_db),
+                      who: Caller = Depends(caller)) -> RunOut:
+    """Fix what the appraisal may know. Nothing published later is used."""
+    who.require_at_least("reviewer", "setting the decision date")
+    reason = rationale.require(body.rationale)
+    before, run.decision_date = run.decision_date, _date(body.decision_date)
+    audit.record(db, run.run_id, "case.decision_date_set", actor=who.name,
+                 actor_kind="human", before=before, after=run.decision_date,
+                 reason=reason, payload={"user_id": who.id}, commit=False)
     db.commit()
     return _out(db, run)
 
@@ -86,8 +129,7 @@ def read_run(run: Run = Depends(get_run),
 def summary(run: Run = Depends(get_run),
             db: Session = Depends(get_db)) -> RunSummary:
     """Everything the workspace header needs, in one call."""
-    ap = appraisal_mod.build(db, run.run_id, issuer=run.issuer,
-                             model_name=run.model_name or "")
+    ap = case.current(db, run)
     found = exception_gen.collect(db, run.run_id, ap)
     chain = audit.verify_chain(db, run.run_id)
 

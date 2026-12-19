@@ -147,7 +147,7 @@ def test_a_withheld_field_is_declared_in_the_note(tonbo_full, tmp_path):
     assert "pat_fy26" in body
 
 
-def test_the_exposure_advisory_travels_into_the_note(tonbo_full, tmp_path):
+def test_the_exposure_advisory_travels_into_the_note(tonbo_full, tmp_path, sources):
     expo = read_exposure(EXPOSURE_DECK)
     built = ap.build(tonbo_full, RUN, exposure=expo)
     body = _text(word_gen.generate(built, tmp_path / "note.docx"))
@@ -340,16 +340,24 @@ def test_an_unreadable_scan_is_raised_as_an_exception(tonbo_full):
     Without this, a reader would see the investment policy extract listed
     among the sources and reasonably assume something was read from it.
     """
-    from backend.models.core import Confidentiality, Document, DocumentType
+    from backend.models.core import (
+        Confidentiality,
+        Document,
+        DocumentType,
+        RunDocument,
+    )
     from backend.services.engine import appraisal as appraisal_mod
     from backend.services.output import exception_gen
 
-    tonbo_full.add(Document(
+    doc = Document(
         doc_id="POLICY-001", file_name="Equity_Investments_IPO_Extract.pdf",
         stored_path="data/sources/03_Redacted_Internal_Data/"
                     "Equity_Investments_IPO_Extract.pdf",
         doc_type=DocumentType.POLICY, confidentiality=Confidentiality.CONFIDENTIAL,
-        checksum_sha256="d" * 64, page_count=13, is_scanned=True))
+        checksum_sha256="d" * 64, page_count=13, is_scanned=True)
+    tonbo_full.add(doc)
+    tonbo_full.flush()
+    tonbo_full.add(RunDocument(run_id=RUN, document_id=doc.id))
     tonbo_full.commit()
 
     ap = appraisal_mod.build(tonbo_full, RUN)

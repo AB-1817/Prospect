@@ -13,34 +13,15 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.config import settings
 from backend.db import get_db
-from backend.models.core import CheckStatus, ComplianceCheck, Metric, Run
+from backend.models.core import CheckStatus, ComplianceCheck, Metric, Release, Run
 from backend.routers.deps import Caller, caller, get_run
 from backend.schemas.api import CheckOut, ExceptionOut, MetricOut
-from backend.services import audit
-from backend.services.engine import appraisal as appraisal_mod
-from backend.services.engine.appraisal import Appraisal
-from backend.services.exposure import read_exposure
+from backend.services import audit, release_control
+from backend.services.case import current, exposure_for
 from backend.services.output import exception_gen
 
 router = APIRouter(prefix="/api/runs/{run_id}", tags=["analysis"])
-
-_EXPOSURE_DECK = "Capital Market Exposure as on Sep 2026.pptx"
-
-
-def _exposure():
-    """The exposure position, when the bundled summary is present."""
-    for candidate in settings.sources_dir.rglob(_EXPOSURE_DECK):
-        return read_exposure(candidate)
-    return None
-
-
-def current(db: Session, run: Run) -> Appraisal:
-    return appraisal_mod.build(db, run.run_id, issuer=run.issuer,
-                               exposure=_exposure(),
-                               model_name=run.model_name or "")
-
 
 @router.get("/metrics", response_model=list[MetricOut])
 def list_metrics(run: Run = Depends(get_run),
@@ -83,7 +64,10 @@ def lineage(key: str, run: Run = Depends(get_run),
             "unit": item.unit,
             "period": item.period,
             "origin": fact.origin if fact else "derived",
-            "document_id": None,
+            "document_id": fact.document_id if fact else None,
+            "checksum": fact.checksum if fact else "",
+            "published_on": fact.published_on if fact else None,
+            "cell": fact.cell if fact else None,
             "document": fact.source_doc if fact else "",
             "page": fact.page if fact else None,
             "quote": fact.quote if fact else "",
@@ -92,12 +76,11 @@ def lineage(key: str, run: Run = Depends(get_run),
             "rationale": fact.rationale if fact else "",
         })
 
-    # attach document ids so the page viewer can be opened directly
-    from backend.models.core import Document
-    by_name = {d.file_name: d.id for d in
-               db.execute(select(Document)).scalars().all()}
-    for node in nodes:
-        node["document_id"] = by_name.get(node["document"])
+    _, ev_hash = release_control.versions(db, run.run_id, ap)
+    releases = db.execute(select(Release).where(
+        Release.run_id == run.run_id, Release.evidence_hash == ev_hash,
+        Release.status.in_(["draft", "approved"]))
+        .order_by(Release.id)).scalars().all()
 
     return {
         "key": metric.key, "label": metric.label,
@@ -105,6 +88,14 @@ def lineage(key: str, run: Run = Depends(get_run),
         "display": metric.display(), "unit": metric.unit,
         "formula": metric.formula, "status": "computed" if metric.ok else "blocked",
         "blocked_reason": metric.blocked_reason, "inputs": nodes,
+        "note": metric.note, "evidence_hash": ev_hash,
+        "decision_date": ap.as_of,
+        "policy": {"version": ap.policy_version, "hash": ap.policy_hash,
+                   "checks": [{"rule_id": c.rule_id, "name": c.name,
+                               "status": c.status, "clause": c.clause}
+                              for c in ap.checks
+                              if any(i.get("key") == key for i in c.inputs)]},
+        "releases": [release_control.describe(r) for r in releases],
     }
 
 
@@ -112,15 +103,21 @@ def lineage(key: str, run: Run = Depends(get_run),
 def list_checks(run: Run = Depends(get_run),
                 db: Session = Depends(get_db)) -> list[CheckOut]:
     ap = current(db, run)
-    stored = {
-        row.rule_id: row.reviewer_note
-        for row in db.execute(
-            select(ComplianceCheck).where(ComplianceCheck.run_id == run.run_id)
-        ).scalars().all()
-    }
-    return [CheckOut(**{**c.to_dict(),
-                        "reviewer_note": stored.get(c.rule_id)})
-            for c in ap.checks]
+    signed = _signed(db, run, ap)
+
+    def out(c) -> CheckOut:
+        s = signed.get(("check", c.rule_id))
+        return CheckOut(**{**c.to_dict(),
+                           "reviewer_note": s.rationale if s else None,
+                           "signed_off_by": s.reviewer if s else None})
+    return [out(c) for c in ap.checks]
+
+
+def _signed(db: Session, run: Run, ap) -> dict:
+    """Sign-offs that still match the evidence and the policy."""
+    _, ev_hash = release_control.versions(db, run.run_id, ap)
+    return release_control.current_signoffs(db, run.run_id, ev_hash,
+                                            ap.policy_hash)
 
 
 @router.post("/checks/snapshot", response_model=list[CheckOut])
@@ -164,12 +161,19 @@ def snapshot_checks(run: Run = Depends(get_run), db: Session = Depends(get_db),
 @router.get("/exceptions", response_model=list[ExceptionOut])
 def list_exceptions(run: Run = Depends(get_run),
                     db: Session = Depends(get_db)) -> list[ExceptionOut]:
-    found = exception_gen.collect(db, run.run_id, current(db, run))
-    return [ExceptionOut(**row.to_dict()) for row in found.rows]
+    ap = current(db, run)
+    signed = _signed(db, run, ap)
+    out = []
+    for row in exception_gen.collect(db, run.run_id, ap).rows:
+        key = release_control.exception_key(row)
+        s = signed.get(("exception", key))
+        out.append(ExceptionOut(**row.to_dict(), key=key,
+                                signed_off_by=s.reviewer if s else None))
+    return out
 
 
 @router.get("/exposure")
-def exposure(run: Run = Depends(get_run),
+def exposure(run: Run = Depends(get_run), db: Session = Depends(get_db),
              who: Caller = Depends(caller)) -> dict:
     """The capital market exposure position behind the group-concentration rule."""
     from backend.models.core import Confidentiality
@@ -178,7 +182,7 @@ def exposure(run: Run = Depends(get_run),
             status.HTTP_403_FORBIDDEN,
             "the exposure summary is classified confidential; a reviewer role "
             "or above is needed to read it")
-    position = _exposure()
+    position = exposure_for(db, run.run_id)
     if position is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND,
                             "no exposure summary is available to this run")

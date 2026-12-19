@@ -117,7 +117,10 @@ def build_prompt(spec, page_text: str) -> str:
         f"Expected period: {spec.period}" if spec.period else "",
         "",
         "Pages from the document follow. Each begins with its printed page",
-        "number. Cite that number.",
+        "number. Cite that number. In a table, | separates the cells of a row;",
+        "match each cell to the heading in the same position. A period heading",
+        "may be split over several lines above the figures.",
+        "The document may word the line differently from the field name.",
         "",
         page_text,
     ]

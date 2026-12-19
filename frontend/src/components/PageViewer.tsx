@@ -11,7 +11,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { getIdentity, pageImageUrl } from "../lib/api";
+import { api, pageImagePath } from "../lib/api";
 import type { BBox } from "../lib/types";
 import { Mono } from "./primitives";
 
@@ -34,37 +34,24 @@ export function PageViewer({ citation }: { citation: Citation | null }) {
     if (!citation || citation.documentId === null || citation.page === null) {
       return;
     }
-    const url = pageImageUrl(citation.documentId, citation.page, citation.bbox);
-    const identity = getIdentity();
     let revoked: string | null = null;
+    let stale = false;
     setLoading(true);
 
-    // Fetched rather than set as a plain src, because the role travels in a
-    // header and the server's refusal carries a message worth showing.
-    fetch(url, {
-      headers: {
-        "X-Prospect-Role": identity.role,
-        "X-Prospect-User": identity.name,
-      },
-    })
-      .then(async (response) => {
-        if (!response.ok) {
-          const body = await response.json().catch(() => ({}));
-          throw new Error(
-            (body as { detail?: string }).detail ??
-              `the page could not be loaded (${response.status})`,
-          );
-        }
-        return response.blob();
-      })
+    // Fetched rather than set as a plain src, because the session travels in
+    // a header and the server's refusal carries a message worth showing.
+    api
+      .blob(pageImagePath(citation.documentId, citation.page, citation.bbox))
       .then((blob) => {
+        if (stale) return;
         revoked = URL.createObjectURL(blob);
         setSrc(revoked);
       })
-      .catch((cause: Error) => setError(cause.message))
-      .finally(() => setLoading(false));
+      .catch((cause: Error) => !stale && setError(cause.message))
+      .finally(() => !stale && setLoading(false));
 
     return () => {
+      stale = true;
       if (revoked) URL.revokeObjectURL(revoked);
     };
   }, [citation]);

@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
+import { useCanReview } from "../lib/session";
 import type { ConflictRow } from "../lib/types";
 import {
   Button,
@@ -132,9 +133,9 @@ function Conflict({
   onShow: (citation: Citation) => void;
   onResolved: () => void;
 }) {
-  const [chosen, setChosen] = useState<number | null>(
-    conflict.suggested_field_id,
-  );
+  // Nothing is chosen in advance: a suggestion is shown, not taken.
+  const [chosen, setChosen] = useState<number | null>(null);
+  const canReview = useCanReview();
   const [rationale, setRationale] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -169,6 +170,12 @@ function Conflict({
         )}
       </div>
       <Mono>{conflict.field_key}</Mono>
+      {conflict.reopened > 0 && (
+        <p className="mt-1 text-[11px] text-assumed">
+          Reopened: a new reading arrived after this was decided, so the earlier
+          decision no longer stands.
+        </p>
+      )}
 
       <ul className="mt-3 space-y-2">
         {conflict.candidates.map((candidate, index) => (
@@ -253,7 +260,8 @@ function Conflict({
         <Button
           variant="primary"
           onClick={resolve}
-          disabled={busy || chosen === null || rationale.trim().length < 3}
+          disabled={!canReview || busy || chosen === null || rationale.trim().length < 3}
+          title={canReview ? undefined : "A reviewer must decide this"}
         >
           Record this decision
         </Button>

@@ -15,7 +15,16 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.0-flash"
     database_url: str = f"sqlite:///{BASE_DIR / 'prospect.db'}"
     storage_dir: Path = BASE_DIR / "storage"
+    #: Groq serves open models. When its key is set it is preferred, and its
+    #: second model gives the independent second reading of critical fields.
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
+    groq_second_model: str = "qwen/qwen3.8-27b"
+    #: The free tier gives this model 1,000 output tokens a minute, and a
+    #: request above its ceiling is refused rather than queued.
+    groq_second_reply_tokens: int = 900
     default_reviewer: str = "Reviewer"
+    session_hours: int = 8
 
     #: Where the browser app is served from. A comma-separated list in the
     #: environment; the two defaults are the Vite dev server.

@@ -9,17 +9,20 @@ documents are registered with their checksums, every field is read, every
 reading goes through the verification gate, the conflicts scan runs, the
 appraisal is computed, and the four outputs are written and reconciled.
 
-The readings come from the hand annotations rather than from Gemini unless
-`--model` is passed. That is not a shortcut around the hard part. Each
-annotation is pushed through exactly the same gate, against the same PDFs, and
-an annotation whose sentence is not on its cited page is refused exactly as a
-model's answer would be. What it buys is a demonstration that does not depend
-on a network, a quota or a key -- and a run whose numbers can be checked
-against a page by anyone in the room.
+The readings come from the hand annotations unless `--model` is passed, and the
+run says so: a case built this way is labelled "seeded" on every screen. Each
+annotation goes through the same gate against the same PDFs, and one whose
+sentence is not on its cited page is refused as a model's answer would be. What
+it buys is a demonstration that does not depend on a network, a quota or a key.
+It is not evidence of how well the model reads; `python -m backend.evaluate
+--live` measures that.
 
-Pass --model to run the same pipeline against Gemini instead, which needs
-GEMINI_API_KEY set. Everything downstream is identical; only the source of the
-proposed readings changes.
+Pass --model to read with the configured model instead (GROQ_API_KEY, or
+GEMINI_API_KEY). Everything downstream is identical.
+
+The last section tries three things that must fail: a figure from the wrong
+year, an approval by someone who may not approve, and a release with items
+still open.
 """
 
 from __future__ import annotations
@@ -32,23 +35,29 @@ from sqlalchemy import select
 
 from backend.config import settings
 from backend.db import Base, SessionLocal, engine
-from backend.models.core import Document, DocumentType, Run
-from backend.services import audit, conflicts, scorecard
-from backend.services.engine import appraisal as appraisal_mod
-from backend.services.extractor.annotations import AnnotationSource
-from backend.services.extractor.gemini import GeminiExtractor
+from backend.migrate import upgrade
+from backend.models.core import DocumentType, Release, Run, User
+from backend.services import audit, case, conflicts, decisions, release_control, scorecard
+from backend.services.extractor.annotations import AnnotationSource, load_gold_set
 from backend.services.extractor.pipeline import ExtractionPipeline
+from backend.services.extractor.providers import get_extractor
 from backend.services.ingest import ingest_directory
 from backend.services.output.release import NothingToRelease, release
 from backend.services.policy.engine import load_policy
+from backend.users import ensure_demo_users
 
 #: The tiers a field may be read from. A policy extract or an exposure deck is
 #: registered and audited, but nothing is extracted from it by the model: both
 #: are classified confidential and neither leaves this machine.
 READABLE = (DocumentType.RHP, DocumentType.EXCHANGE, DocumentType.ANCHOR,
-            DocumentType.RATING, DocumentType.PRICE_BAND_AD)
+            DocumentType.RATING, DocumentType.PRICE_BAND_AD,
+            DocumentType.RESULTS)
 
 ISSUER = "Tonbo Imaging India Limited"
+
+#: The day the offer opened. Anything published later, the November results
+#: among them, is registered but takes no part in the appraisal.
+DECISION_DATE = "2026-10-15"
 
 
 def _say(line: str = "") -> None:
@@ -63,8 +72,8 @@ def _rule(title: str) -> None:
     _say(f"-- {title} " + "-" * max(0, 64 - len(title)))
 
 
-def build(run_id: str, *, use_model: bool, reviewer: str,
-          fresh: bool = False) -> int:
+def build(run_id: str, *, use_model: bool, fresh: bool = False,
+          decision_date: str = DECISION_DATE) -> int:
     if fresh:
         # The document registry is global and deduped on SHA-256: the same
         # bytes are the same document, and a file already registered is
@@ -74,9 +83,12 @@ def build(run_id: str, *, use_model: bool, reviewer: str,
         # old answer forever. Starting over is the honest way to get a
         # clean comparison, and it is explicit rather than automatic
         # because it discards every reviewer decision with it.
-        Base.metadata.drop_all(bind=engine)
-        _say("Dropped every table. Rebuilding from the documents on disk.")
-    Base.metadata.create_all(bind=engine)
+        # Accounts are kept, so the passwords people hold still work.
+        keep = {"users", "auth_sessions"}
+        Base.metadata.drop_all(bind=engine, tables=[
+            t for t in Base.metadata.sorted_tables if t.name not in keep])
+        _say("Dropped every case. Rebuilding from the documents on disk.")
+    upgrade(engine)
     db = SessionLocal()
     try:
         if db.execute(select(Run).where(Run.run_id == run_id)
@@ -91,19 +103,32 @@ def build(run_id: str, *, use_model: bool, reviewer: str,
                  f"supplied package from data/sources.")
             return 2
 
+        llm = get_extractor() if use_model else AnnotationSource()
+        if use_model and not llm.available:
+            _say("No model is configured. Set GROQ_API_KEY or GEMINI_API_KEY, or "
+                 "run without --model to use the hand annotations.")
+            return 2
+        model_name = llm.model if use_model else ""
+
+        ensure_demo_users(db)
+        people = {u.username: u for u in db.execute(select(User)).scalars()}
+        reviewer = people["reviewer"]
+
         policy = load_policy()
         db.add(Run(run_id=run_id, issuer=ISSUER, stage="documents",
                    policy_hash=policy.hash,
-                   model_name=settings.gemini_model if use_model else ""))
+                   model_name=model_name, decision_date=decision_date))
         db.flush()
-        audit.record(db, run_id, "run.created", actor=reviewer,
+        audit.record(db, run_id, "run.created", actor=reviewer.display_name,
                      actor_kind="human", subject=ISSUER,
                      payload={"policy_version": policy.version,
-                              "policy_hash": policy.hash}, commit=True)
+                              "policy_hash": policy.hash,
+                              "decision_date": decision_date}, commit=True)
 
         # -- 1. the registry ------------------------------------------
         _rule("documents")
-        docs = ingest_directory(db, run_id, sources, actor=reviewer)
+        docs = ingest_directory(db, run_id, sources,
+                                actor=reviewer.display_name)
         for doc in docs:
             _say(f"  {doc.doc_id:16s} {doc.doc_type.value:14s} "
                  f"{doc.page_count:>4} pages  {doc.confidentiality.value:12s} "
@@ -112,11 +137,8 @@ def build(run_id: str, *, use_model: bool, reviewer: str,
 
         # -- 2. reading, and the gate ----------------------------------
         _rule("extraction and the verification gate")
-        llm = GeminiExtractor() if use_model else AnnotationSource()
-        if use_model and not settings.gemini_api_key:
-            _say("  GEMINI_API_KEY is not set. Run without --model to use the "
-                 "hand annotations through the same gate.")
-            return 2
+        _say(f"  Read live by {model_name}." if use_model else
+             "  SEEDED: these readings are hand annotations, not a model's work.")
         pipeline = ExtractionPipeline(db, run_id, llm=llm)
         totals = {"fields": 0, "verified": 0, "failed": 0, "missing": 0}
         for doc in docs:
@@ -145,9 +167,11 @@ def build(run_id: str, *, use_model: bool, reviewer: str,
 
         # -- 4. the appraisal ------------------------------------------
         _rule("calculation and policy")
-        ap = appraisal_mod.build(db, run_id, issuer=ISSUER,
-                                 model_name=settings.gemini_model
-                                 if use_model else "")
+        run = db.execute(select(Run).where(Run.run_id == run_id)).scalar_one()
+        ap = case.current(db, run)
+        _say(f"  as of {decision_date}: {len(ap.facts)} facts used, "
+             f"{len(ap.not_yet_public)} fields held back because their document "
+             f"was published later or its date is unknown.")
         ok = [m for m in ap.metrics.values() if m.ok]
         _say(f"  {len(ok)} of {len(ap.metrics)} metrics computed in exact "
              f"decimal arithmetic.")
@@ -160,7 +184,9 @@ def build(run_id: str, *, use_model: bool, reviewer: str,
         # -- 5. the outputs, and the reconciler ------------------------
         _rule("outputs")
         try:
-            result = release(db, run_id, reviewer=reviewer)
+            result = release(db, run_id, reviewer=reviewer.display_name, user=reviewer,
+                             issuer=ISSUER, exposure=case.exposure_for(db, run_id),
+                             model_name=model_name)
         except NothingToRelease as exc:
             _say(f"  Refused: {exc}")
             return 1
@@ -186,6 +212,10 @@ def build(run_id: str, *, use_model: bool, reviewer: str,
             for caveat in m.caveats:
                 _say(f"      - {caveat}")
 
+        # -- 7. what the system refuses --------------------------------
+        _rule("refusals")
+        _refusals(db, run, docs, people)
+
         chain = audit.verify_chain(db, run_id)
         _rule("audit")
         _say(f"  {chain.detail}")
@@ -194,9 +224,50 @@ def build(run_id: str, *, use_model: bool, reviewer: str,
         _say()
         _say(f"Run {run_id} is complete. Open the workspace at "
              f"/runs/{run_id}/documents")
+        _say(f"Sign-in details: {settings.storage_dir / 'demo_credentials.txt'}")
         return 0
     finally:
         db.close()
+
+
+def _refusals(db, run: Run, docs: list, people: dict) -> None:
+    """Try three things that must not work, and print what stopped each."""
+    def verdict(stopped: bool, text: str) -> None:
+        _say(f"     {'REFUSED ' if stopped else 'ACCEPTED (this is a defect) '}{text}")
+
+    gold = next((e for e in load_gold_set().asserted
+                 if e.key == "pat_fy26"), None)
+    rhp = next((d for d in docs if d.doc_type == DocumentType.RHP), None)
+    if gold is not None and rhp is not None:
+        _say("  1. Offer 727.57 as the FY2026 profit. It is printed on the cited "
+             "page, in the FY2025 column.")
+        try:
+            decisions.check_correction(
+                db, run, "pat_fy26", "727.57", gold.unit,
+                decisions.Evidence(rhp.id, gold.page, gold.quote))
+            verdict(False, "")
+        except decisions.Refused as exc:
+            verdict(True, str(exc))
+
+    draft = db.execute(select(Release).where(Release.run_id == run.run_id)
+                       .order_by(Release.id.desc())).scalars().first()
+    for n, who, what in ((2, "reviewer", "The reviewer who prepared the draft "
+                                         "tries to approve it."),
+                         (3, "approver", "The approver tries to approve while "
+                                         "items are still open.")):
+        _say(f"  {n}. {what}")
+        try:
+            release_control.approve(db, run, draft.id, user=people[who],
+                                    note="Trying to approve in the demonstration.")
+            verdict(False, "")
+        except release_control.NotPermitted as exc:
+            verdict(True, str(exc))
+        except release_control.ReleaseBlocked as exc:
+            verdict(True, str(exc))
+            for b in exc.blockers[:6]:
+                _say(f"       - {b.title}")
+            if len(exc.blockers) > 6:
+                _say(f"       - and {len(exc.blockers) - 6} more")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -206,18 +277,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--run", default="run-tonbo-demo",
                         help="the run id to create (default: run-tonbo-demo)")
     parser.add_argument("--model", action="store_true",
-                        help="read with Gemini instead of the hand "
-                             "annotations; needs GEMINI_API_KEY")
-    parser.add_argument("--reviewer", default=settings.default_reviewer,
-                        help="the name recorded against every action")
+                        help="read with the configured model instead of the hand "
+                             "annotations; needs GROQ_API_KEY or GEMINI_API_KEY")
+    parser.add_argument("--decision-date", default=DECISION_DATE,
+                        help="ignore anything published after this date "
+                             f"(default: {DECISION_DATE})")
     parser.add_argument("--fresh", action="store_true",
-                        help="drop every table first, discarding all runs, "
+                        help="drop every case first, discarding all runs, "
                              "the document registry and every reviewer "
                              "decision, then rebuild from the documents on "
                              "disk")
     args = parser.parse_args(argv)
-    return build(args.run, use_model=args.model, reviewer=args.reviewer,
-                 fresh=args.fresh)
+    return build(args.run, use_model=args.model, fresh=args.fresh,
+                 decision_date=args.decision_date)
 
 
 if __name__ == "__main__":

@@ -28,11 +28,12 @@ from pathlib import Path
 from docx import Document as DocxDocument
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.oxml import OxmlElement
+from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
 
 from backend.services.engine.appraisal import Appraisal, Fact
+from backend.services.output.excel_gen import status_line
 
 INK = RGBColor(0x1F, 0x2A, 0x37)
 GREY = RGBColor(0x5A, 0x68, 0x76)
@@ -84,13 +85,32 @@ def _shade(cell, hex_colour: str) -> None:
     tc.append(shd)
 
 
+#: Word draws a watermark as a shape anchored in the page header.
+_WATERMARK = (
+    '<w:pict xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+    'xmlns:v="urn:schemas-microsoft-com:vml" '
+    'xmlns:o="urn:schemas-microsoft-com:office:office">'
+    '<v:shapetype id="_x0000_t136" coordsize="21600,21600" o:spt="136" '
+    'path="m@7,l@8,m@5,21600l@6,21600e"><v:textpath on="t" fitshape="t"/>'
+    '</v:shapetype>'
+    '<v:shape id="ProspectDraft" o:spid="_x0000_s2049" type="#_x0000_t136" '
+    'style="position:absolute;width:420pt;height:140pt;rotation:315;z-index:-251;'
+    'mso-position-horizontal:center;mso-position-horizontal-relative:margin;'
+    'mso-position-vertical:center;mso-position-vertical-relative:margin" '
+    'fillcolor="#d9d9d9" stroked="f"><v:fill opacity=".5"/>'
+    '<v:textpath style="font-family:Calibri;font-size:1pt" string="DRAFT"/>'
+    '</v:shape></w:pict>')
+
+
 class ICNote:
     def __init__(self, appraisal: Appraisal, *, version: int = 1,
                  narrative: dict[str, str] | None = None,
                  exception_counts: dict[str, int] | None = None,
                  documents: list[dict] | None = None,
-                 reviewer: str = "Reviewer"):
+                 reviewer: str = "Reviewer", stamp: dict | None = None):
         self.ap = appraisal
+        self.stamp = stamp or {"status": "draft"}
+        self.final = self.stamp.get("status") == "approved"
         self.version = version
         self.narrative = narrative or {}
         self.exception_counts = exception_counts or {}
@@ -100,6 +120,7 @@ class ICNote:
         self.doc = DocxDocument()
         self._generated = datetime.now(timezone.utc).strftime("%d %B %Y, %H:%M UTC")
         self._setup_styles()
+        self._mark_every_page()
 
     # -- styling -------------------------------------------------------
 
@@ -109,6 +130,17 @@ class ICNote:
         normal.font.size = Pt(10)
         normal.font.color.rgb = INK
         normal.paragraph_format.space_after = Pt(6)
+
+    def _mark_every_page(self) -> None:
+        """The status in the header of every page, and DRAFT across a draft."""
+        p = self.doc.sections[0].header.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        run = p.add_run(status_line(self.stamp))
+        run.bold = True
+        run.font.size = Pt(9)
+        run.font.color.rgb = GREEN if self.final else RED
+        if not self.final:
+            p.add_run()._r.append(parse_xml(_WATERMARK))
 
     def _heading(self, text: str, level: int = 1) -> None:
         p = self.doc.add_paragraph()
@@ -225,6 +257,12 @@ class ICNote:
             ("Prepared by", "Prospect, automated appraisal system"),
             ("Run reference", self.ap.run_id),
             ("Document version", str(self.version)),
+            ("Release status", status_line(self.stamp)),
+            ("Draft prepared by", self.stamp.get("created_by") or "-"),
+            ("Approved by", self.stamp.get("approved_by") or "Not approved"),
+            ("Approver's note", self.stamp.get("approval_note") or "-"),
+            ("Decision date", self.ap.as_of or "not set"),
+            ("Evidence version", self.stamp.get("evidence_hash") or "-"),
             ("Generated", self._generated),
             ("Extraction model", self.ap.model_name or "not recorded"),
             ("Policy version", self.ap.policy_version),
@@ -607,7 +645,7 @@ def generate(appraisal: Appraisal, path: str | Path, *, version: int = 1,
              narrative: dict[str, str] | None = None,
              exception_counts: dict[str, int] | None = None,
              documents: list[dict] | None = None,
-             reviewer: str = "Reviewer") -> Path:
+             reviewer: str = "Reviewer", stamp: dict | None = None) -> Path:
     return ICNote(appraisal, version=version, narrative=narrative,
                   exception_counts=exception_counts, documents=documents,
-                  reviewer=reviewer).build(path)
+                  reviewer=reviewer, stamp=stamp).build(path)

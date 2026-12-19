@@ -44,6 +44,12 @@ class FieldSpec:
     #: stop it, never quietly override it -- `source` still decides which
     #: value wins when the hierarchy is consulted.
     corroborate: tuple[str, ...] = ()
+    #: Phrases that name this line item. The row or column heading of the
+    #: figure must carry one of them, and none of `row_excludes`.
+    row_terms: tuple[str, ...] = ()
+    row_excludes: tuple[str, ...] = ()
+    #: "low" or "high" for a field printed as one end of a range.
+    range_end: str | None = None
 
     @property
     def is_critical(self) -> bool:
@@ -98,6 +104,9 @@ def load_catalogue(path: str | Path = CATALOGUE_PATH) -> Catalogue:
             locate=tuple(f.get("locate") or ()),
             second_pass=bool(f.get("second_pass")),
             corroborate=tuple(f.get("corroborate") or ()),
+            row_terms=tuple(f.get("row_terms") or ()),
+            row_excludes=tuple(f.get("row_excludes") or ()),
+            range_end=f.get("range_end"),
         )
         for f in raw["fields"]
     ]

@@ -55,6 +55,7 @@ class DocumentType(str, enum.Enum):
     SNAPSHOT = "snapshot"
     EXPOSURE = "exposure"
     RATING = "rating"
+    RESULTS = "results"          # financial results filed after listing
     PRICE_BAND_AD = "price_band_ad"
     TEMPLATE = "template"
     PREVIOUS_NOTE = "previous_note"
@@ -66,6 +67,7 @@ SOURCE_RANK: dict[DocumentType, int] = {
     DocumentType.EXCHANGE: 2,
     DocumentType.PRICE_BAND_AD: 2,
     DocumentType.RATING: 2,
+    DocumentType.RESULTS: 2,
     DocumentType.ANCHOR: 3,
     DocumentType.POLICY: 4,
     DocumentType.EXPOSURE: 4,
@@ -121,6 +123,11 @@ class Document(Base):
     retrieved_at: Mapped[str | None] = mapped_column(String(64))  # snapshot timestamp
     ingested_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     parse_state: Mapped[str] = mapped_column(String(32), default="pending")
+    #: ISO dates. `published_on` is when the public could first read the
+    #: document; it decides what a point-in-time appraisal may use.
+    published_on: Mapped[str | None] = mapped_column(String(10))
+    published_basis: Mapped[str | None] = mapped_column(String(256))
+    fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
     notes: Mapped[str | None] = mapped_column(Text)
 
     fields: Mapped[list[ExtractedField]] = relationship(back_populates="document")
@@ -204,6 +211,14 @@ class FieldDecision(Base):
     override_unit: Mapped[str | None] = mapped_column(String(32))
     rationale: Mapped[str] = mapped_column(Text)
     reviewer: Mapped[str] = mapped_column(String(128))
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    # The evidence a correction rests on, verified by the same gate.
+    canonical_text: Mapped[str | None] = mapped_column(String(64))
+    evidence_document_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"))
+    evidence_page: Mapped[int | None] = mapped_column(Integer)
+    evidence_quote: Mapped[str | None] = mapped_column(Text)
+    evidence_bbox: Mapped[dict | None] = mapped_column(JSON)
+    evidence_report: Mapped[dict | None] = mapped_column(JSON)
     decided_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     superseded: Mapped[bool] = mapped_column(Boolean, default=False)
 
@@ -222,6 +237,7 @@ class Conflict(Base):
     gap_pct: Mapped[float | None] = mapped_column(Float)
     resolved: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     decision_id: Mapped[int | None] = mapped_column(ForeignKey("field_decisions.id"))
+    reopened: Mapped[int | None] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
@@ -292,6 +308,8 @@ class OutputVersion(Base):
     model_name: Mapped[str | None] = mapped_column(String(128))
     reconciled: Mapped[bool] = mapped_column(Boolean, default=False)
     reconcile_report: Mapped[dict | None] = mapped_column(JSON)
+    release_id: Mapped[int | None] = mapped_column(ForeignKey("releases.id"))
+    status: Mapped[str | None] = mapped_column(String(16), default="draft")  # draft | approved
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
@@ -328,4 +346,97 @@ class Run(Base):
     stage: Mapped[str] = mapped_column(String(32), default="documents")
     model_name: Mapped[str | None] = mapped_column(String(128))
     policy_hash: Mapped[str | None] = mapped_column(String(64))
+    #: The appraisal may use nothing published after this date.
+    decision_date: Mapped[str | None] = mapped_column(String(10))
+    milestones: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class RunDocument(Base):
+    """Which documents belong to which review case.
+
+    The bytes of a document are stored once. Membership is per case, so one
+    issuer's papers are never visible or usable in another's appraisal.
+    """
+
+    __tablename__ = "run_documents"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(64), index=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("documents.id"), index=True)
+    added_by: Mapped[str | None] = mapped_column(String(128))
+    added_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    __table_args__ = (UniqueConstraint("run_id", "document_id",
+                                       name="uq_run_document"),)
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    display_name: Mapped[str] = mapped_column(String(128))
+    role: Mapped[str] = mapped_column(String(16))
+    password_hash: Mapped[str] = mapped_column(String(256))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class AuthSession(Base):
+    """A signed-in session. Only the hash of its token is stored."""
+
+    __tablename__ = "auth_sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Signoff(Base):
+    """A reviewer's acceptance of one open item, tied to what they saw.
+
+    It names the evidence and policy versions it was given against. If either
+    moves, the sign-off no longer counts.
+    """
+
+    __tablename__ = "signoffs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(64), index=True)
+    kind: Mapped[str] = mapped_column(String(16))          # check | exception
+    item_key: Mapped[str] = mapped_column(String(320), index=True)
+    status_seen: Mapped[str] = mapped_column(String(32))
+    rationale: Mapped[str] = mapped_column(Text)
+    evidence_hash: Mapped[str] = mapped_column(String(64))
+    policy_hash: Mapped[str] = mapped_column(String(64))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    reviewer: Mapped[str] = mapped_column(String(128))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Release(Base):
+    """One set of outputs, bound to the evidence and policy behind it."""
+
+    __tablename__ = "releases"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(64), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16), default="draft")  # draft | approved
+    evidence_hash: Mapped[str] = mapped_column(String(64))
+    evidence: Mapped[dict] = mapped_column(JSON)
+    policy_version: Mapped[str] = mapped_column(String(64))
+    policy_hash: Mapped[str] = mapped_column(String(64))
+    decision_date: Mapped[str | None] = mapped_column(String(10))
+    draft_id: Mapped[int | None] = mapped_column(ForeignKey("releases.id"))
+    created_by: Mapped[str] = mapped_column(String(128))
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    approved_by: Mapped[str | None] = mapped_column(String(128))
+    approved_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    approval_note: Mapped[str | None] = mapped_column(Text)

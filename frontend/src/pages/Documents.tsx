@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
+import { useCanReview } from "../lib/session";
 import type { DocumentRow } from "../lib/types";
 import {
   Button,
@@ -21,6 +22,9 @@ const RANK_NOTE: Record<number, string> = {
   6: "Template or previous note",
 };
 
+/** Templates and the bank's own papers supply no figure about the issuer. */
+const NOT_EVIDENCE = new Set(["template", "previous_note", "policy", "exposure"]);
+
 export function Documents({
   runId,
   onChange,
@@ -31,6 +35,10 @@ export function Documents({
   const [rows, setRows] = useState<DocumentRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dating, setDating] = useState<DocumentRow | null>(null);
+  const [date, setDate] = useState("");
+  const [why, setWhy] = useState("");
+  const canReview = useCanReview();
   const fileInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(() => {
@@ -56,24 +64,31 @@ export function Documents({
     }
   }
 
+  async function recordDate() {
+    if (!dating) return;
+    setError(null);
+    try {
+      await api.put(`/api/runs/${runId}/documents/${dating.id}/publication-date`, {
+        published_on: date,
+        rationale: why,
+      });
+      setDating(null);
+      setDate("");
+      setWhy("");
+      load();
+      onChange();
+    } catch (cause) {
+      setError((cause as Error).message);
+    }
+  }
+
   async function upload(files: FileList) {
     setBusy(true);
     setError(null);
     const body = new FormData();
     Array.from(files).forEach((file) => body.append("files", file));
     try {
-      const response = await fetch(`/api/runs/${runId}/documents`, {
-        method: "POST",
-        body,
-        headers: {
-          "X-Prospect-Role": localStorage.getItem("prospect.role") ?? "reviewer",
-          "X-Prospect-User": localStorage.getItem("prospect.user") ?? "Reviewer",
-        },
-      });
-      if (!response.ok) {
-        const detail = await response.json().catch(() => ({}));
-        throw new Error((detail as { detail?: string }).detail ?? "upload failed");
-      }
+      await api.upload(`/api/runs/${runId}/documents`, body);
       load();
       onChange();
     } catch (cause) {
@@ -123,6 +138,7 @@ export function Documents({
                 <tr>
                   <th className="px-4 py-2 font-medium">Document</th>
                   <th className="px-4 py-2 font-medium">Type</th>
+                  <th className="px-4 py-2 font-medium">Published</th>
                   <th className="px-4 py-2 font-medium">Rank</th>
                   <th className="px-4 py-2 font-medium">Classification</th>
                   <th className="px-4 py-2 font-medium text-right">Pages</th>
@@ -148,6 +164,24 @@ export function Documents({
                       )}
                     </td>
                     <td className="px-4 py-2 text-slate-600">{row.doc_type}</td>
+                    <td className="px-4 py-2" title={row.published_basis ?? undefined}>
+                      <span className="tabular-nums text-slate-600">
+                        {row.published_on ?? (NOT_EVIDENCE.has(row.doc_type) ? "—" : "unknown")}
+                      </span>
+                      {!row.admissible && !NOT_EVIDENCE.has(row.doc_type) && (
+                        <span title={row.excluded_because} className="block text-[11px] text-assumed">
+                          {row.published_on ? "not used: after the decision date" : "not used until dated"}
+                        </span>
+                      )}
+                      {row.published_on === null && canReview && !NOT_EVIDENCE.has(row.doc_type) && (
+                        <button
+                          onClick={() => setDating(row)}
+                          className="block text-[11px] text-slate-500 underline-offset-2 hover:text-ink hover:underline"
+                        >
+                          Record a date
+                        </button>
+                      )}
+                    </td>
                     <td className="px-4 py-2" title={RANK_NOTE[row.rank]}>
                       <span className="tabular-nums">{row.rank}</span>
                     </td>
@@ -191,6 +225,32 @@ export function Documents({
           </div>
         )}
       </Card>
+
+      {dating && (
+        <Card title={`When was ${dating.file_name} first public?`}>
+          <div className="flex flex-wrap items-center gap-2 px-4 py-3 text-xs">
+            <input
+              type="date"
+              aria-label="Publication date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="rounded border border-slate-300 px-2 py-1"
+            />
+            <input
+              value={why}
+              onChange={(e) => setWhy(e.target.value)}
+              placeholder="Where this date comes from"
+              className="flex-1 rounded border border-slate-300 px-2 py-1"
+            />
+            <Button variant="quiet" onClick={() => setDating(null)}>
+              Cancel
+            </Button>
+            <Button onClick={recordDate} disabled={!date || why.trim().length < 3}>
+              Record
+            </Button>
+          </div>
+        </Card>
+      )}
 
       <Card title="Source hierarchy">
         <ol className="divide-y divide-slate-100 text-xs">

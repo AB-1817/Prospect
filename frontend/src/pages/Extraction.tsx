@@ -8,7 +8,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
-import type { CatalogueField, FieldRow, FieldStatus } from "../lib/types";
+import { useCanReview } from "../lib/session";
+import type { CatalogueField, CellProof, DocumentRow, FieldRow, FieldStatus } from "../lib/types";
 import {
   Button,
   Card,
@@ -30,8 +31,9 @@ export function Extraction({
   onChange: () => void;
 }) {
   const [rows, setRows] = useState<FieldRow[] | null>(null);
+  const [documents, setDocuments] = useState<DocumentRow[]>([]);
   const [catalogue, setCatalogue] = useState<CatalogueField[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,6 +46,10 @@ export function Extraction({
     api
       .get<{ fields: CatalogueField[] }>(`/api/runs/${runId}/catalogue`)
       .then((body) => setCatalogue(body.fields))
+      .catch(() => undefined);
+    api
+      .get<DocumentRow[]>(`/api/runs/${runId}/documents`)
+      .then(setDocuments)
       .catch(() => undefined);
   }, [runId]);
 
@@ -59,17 +65,31 @@ export function Extraction({
     [catalogue, read],
   );
 
+  // One row per field and document: the newest reading. A later pass may
+  // re-read a field that failed, and pass two is an independent second look.
+  const readings = useMemo(() => {
+    const newest = new Map<string, FieldRow>();
+    (rows ?? []).forEach((r) => {
+      const key = `${r.field_key}|${r.document_id}`;
+      const held = newest.get(key);
+      if (!held || r.id > held.id) newest.set(key, r);
+    });
+    return [...newest.values()];
+  }, [rows]);
+
   const shown = useMemo(() => {
-    const list = (rows ?? []).filter((r) => r.pass_index === 1);
+    const list = readings;
     if (filter === "all" || filter === "unread") return list;
     return list.filter((r) => r.status === filter);
-  }, [rows, filter]);
+  }, [readings, filter]);
 
-  const active = (rows ?? []).find(
-    (r) => r.field_key === selected && r.pass_index === 1,
-  );
-  const secondPass = (rows ?? []).find(
-    (r) => r.field_key === selected && r.pass_index === 2,
+  const active = readings.find((r) => r.id === selected);
+  const earlier = (rows ?? []).filter(
+    (r) =>
+      active &&
+      r.field_key === active.field_key &&
+      r.document_id === active.document_id &&
+      r.id !== active.id,
   );
 
   const citation: Citation | null = active
@@ -98,13 +118,11 @@ export function Extraction({
 
   const counts = useMemo(() => {
     const out: Record<string, number> = {};
-    (rows ?? [])
-      .filter((r) => r.pass_index === 1)
-      .forEach((r) => {
-        out[r.status] = (out[r.status] ?? 0) + 1;
-      });
+    readings.forEach((r) => {
+      out[r.status] = (out[r.status] ?? 0) + 1;
+    });
     return out;
-  }, [rows]);
+  }, [readings]);
 
   return (
     <div className="space-y-4">
@@ -123,7 +141,7 @@ export function Extraction({
           <div className="flex flex-wrap gap-1 border-b border-slate-150 px-4 py-2 text-[11px]">
             {(
               [
-                ["all", `all ${(rows ?? []).filter((r) => r.pass_index === 1).length}`],
+                ["all", `all ${readings.length}`],
                 ["verified", `verified ${counts.verified ?? 0}`],
                 ["failed", `rejected ${counts.failed ?? 0}`],
                 ["missing", `not found ${counts.missing ?? 0}`],
@@ -157,9 +175,9 @@ export function Extraction({
               {shown.map((row) => (
                 <li key={row.id}>
                   <button
-                    onClick={() => setSelected(row.field_key)}
+                    onClick={() => setSelected(row.id)}
                     className={`block w-full px-4 py-2.5 text-left transition ${
-                      selected === row.field_key
+                      selected === row.id
                         ? "bg-slate-100"
                         : "hover:bg-slate-50"
                     }`}
@@ -200,7 +218,8 @@ export function Extraction({
             <FieldDetail
               runId={runId}
               field={active}
-              secondPass={secondPass}
+              earlier={earlier}
+              documents={documents}
               onSaved={() => {
                 load();
                 onChange();
@@ -242,17 +261,25 @@ function UnreadList({ fields }: { fields: CatalogueField[] }) {
 function FieldDetail({
   runId,
   field,
-  secondPass,
+  earlier,
+  documents,
   onSaved,
 }: {
   runId: string;
   field: FieldRow;
-  secondPass?: FieldRow;
+  earlier: FieldRow[];
+  documents: DocumentRow[];
   onSaved: () => void;
 }) {
   const [value, setValue] = useState("");
   const [unit, setUnit] = useState(field.canonical_unit ?? "");
   const [rationale, setRationale] = useState("");
+  const [documentId, setDocumentId] = useState<number | "">(field.document_id ?? "");
+  const [page, setPage] = useState(field.page === null ? "" : String(field.page));
+  const [quote, setQuote] = useState("");
+  const canReview = useCanReview();
+  const cell = field.gate_report?.cell as CellProof | null | undefined;
+  const secondReader = field.gate_report?.second_reader as string | null | undefined;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -260,8 +287,11 @@ function FieldDetail({
     setValue("");
     setUnit(field.canonical_unit ?? "");
     setRationale("");
+    setDocumentId(field.document_id ?? "");
+    setPage(field.page === null ? "" : String(field.page));
+    setQuote("");
     setError(null);
-  }, [field.id, field.canonical_unit]);
+  }, [field.id, field.canonical_unit, field.document_id, field.page]);
 
   async function save() {
     setBusy(true);
@@ -270,6 +300,7 @@ function FieldDetail({
       await api.post(`/api/runs/${runId}/fields/${field.field_key}/decision`, {
         override_value: value.trim(),
         override_unit: unit.trim() || null,
+        evidence: { document_id: documentId, page: Number(page), quote: quote.trim() },
         rationale: rationale.trim(),
       });
       setValue("");
@@ -321,6 +352,22 @@ function FieldDetail({
         </p>
       )}
 
+      {cell && (
+        <p
+          className={`border-t border-slate-150 px-4 py-2 text-xs ${
+            cell.status === "proven" ? "text-calculated" : "text-refused"
+          }`}
+        >
+          {cell.status === "proven" ? "Cell proved: " : "Cell refused: "}
+          {cell.reason}
+        </p>
+      )}
+      {secondReader && (
+        <p className="border-t border-slate-150 px-4 py-2 text-[11px] text-slate-600">
+          A second model, <Mono>{secondReader}</Mono>, read the page separately and agreed.
+        </p>
+      )}
+
       {field.gate_report && (
         <details className="border-t border-slate-150 px-4 py-2">
           <summary className="cursor-pointer text-[11px] font-medium text-slate-600">
@@ -332,20 +379,19 @@ function FieldDetail({
         </details>
       )}
 
-      {secondPass && (
+      {earlier.length > 0 && (
         <p className="border-t border-slate-150 px-4 py-2 text-[11px] text-slate-600">
-          Read a second time, independently:{" "}
-          <Mono>{secondPass.raw_value ?? "nothing found"}</Mono>. A critical
-          field is read twice and any disagreement is raised rather than
-          averaged.
+          Other readings kept on the record:{" "}
+          {earlier.map((r) => `${r.raw_value ?? "nothing found"} (${r.status})`).join(", ")}
         </p>
       )}
 
+      {canReview && (
       <div className="border-t border-slate-150 px-4 py-3">
         <div className="mb-2 flex items-center gap-2">
           <ProvenanceLabel kind="extracted" />
           <span className="text-[11px] text-slate-400">
-            correcting this records a decision; the reading above stays
+            a correction must point at the page that supports it, and is checked the same way
           </span>
         </div>
         <div className="grid gap-2 sm:grid-cols-[1fr_120px]">
@@ -363,6 +409,37 @@ function FieldDetail({
             className="rounded border border-slate-300 px-2 py-1 font-mono text-xs"
           />
         </div>
+        <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_120px]">
+          <select
+            value={documentId}
+            aria-label="Document that states the value"
+            onChange={(e) => setDocumentId(e.target.value ? Number(e.target.value) : "")}
+            className="min-w-0 rounded border border-slate-300 px-2 py-1 text-xs"
+          >
+            <option value="">Document that states it</option>
+            {documents
+              .filter((d) => d.readable && d.file_name.toLowerCase().endsWith(".pdf"))
+              .map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.file_name}
+                </option>
+              ))}
+          </select>
+          <input
+            value={page}
+            onChange={(e) => setPage(e.target.value.replace(/\D/g, ""))}
+            placeholder="Printed page"
+            inputMode="numeric"
+            className="rounded border border-slate-300 px-2 py-1 text-xs"
+          />
+        </div>
+        <textarea
+          value={quote}
+          onChange={(e) => setQuote(e.target.value)}
+          placeholder="The sentence or table row, as printed"
+          rows={2}
+          className="mt-2 w-full rounded border border-slate-300 px-2 py-1 text-xs"
+        />
         <textarea
           value={rationale}
           onChange={(e) => setRationale(e.target.value)}
@@ -379,12 +456,16 @@ function FieldDetail({
           <Button
             variant="primary"
             onClick={save}
-            disabled={busy || !value.trim() || rationale.trim().length < 3}
+            disabled={
+              busy || !value.trim() || documentId === "" || !page || !quote.trim() ||
+              rationale.trim().length < 3
+            }
           >
             Record correction
           </Button>
         </div>
       </div>
+      )}
     </Card>
   );
 }

@@ -15,12 +15,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
-import type { GoldOutcome, GoldRow, GoldSetBody, Measure, ScorecardBody } from "../lib/types";
+import type { Evaluation, GoldOutcome, GoldRow, GoldSetBody, Measure, ScorecardBody } from "../lib/types";
 import { Card, Empty, ErrorNote, Mono, Spinner } from "../components/primitives";
 
 export function Scorecard({ runId }: { runId: string }) {
   const [card, setCard] = useState<ScorecardBody | null>(null);
   const [gold, setGold] = useState<GoldSetBody | null>(null);
+  const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -31,6 +32,10 @@ export function Scorecard({ runId }: { runId: string }) {
     api
       .get<GoldSetBody>(`/api/runs/${runId}/gold-set`)
       .then(setGold)
+      .catch(() => undefined);
+    api
+      .get<Evaluation>(`/api/runs/${runId}/evaluation`)
+      .then(setEvaluation)
       .catch(() => undefined);
   }, [runId]);
 
@@ -75,8 +80,69 @@ export function Scorecard({ runId }: { runId: string }) {
         )}
       </Card>
 
+      {evaluation && <Measured result={evaluation} />}
       {gold && <GoldSet gold={gold} />}
     </div>
+  );
+}
+
+/** What the live model got right, and what the gate did with the rest. */
+function Measured({ result }: { result: Evaluation }) {
+  const { gate, live } = result;
+  if (!result.measured || !gate)
+    return (
+      <Card title="Measured accuracy">
+        <Empty>{result.note}</Empty>
+      </Card>
+    );
+  return (
+    <Card
+      title="Measured accuracy"
+      subtitle={`Measured ${result.measured_at}, on one issuer. It says nothing yet about other prospectuses.`}
+    >
+      <ul className="space-y-1 px-4 py-3 text-xs text-slate-700">
+        <li>
+          Checking alone: {gate.wrong_figures_accepted} of {gate.wrong_figures_offered} wrong
+          neighbouring figures were accepted, and {gate.annotations_passed} hand-read figures
+          passed.
+        </li>
+        {live ? (
+          <>
+            <li>
+              Live model ({live.model}): {live.correct} of {live.fields} fields read correctly
+              and accepted ({live.coverage_pct}%).
+            </li>
+            <li className={live.wrong_accepted ? "text-refused" : "text-calculated"}>
+              Wrong values accepted: {live.wrong_accepted}. Wrong values refused:{" "}
+              {live.wrong_refused}.
+            </li>
+            <li>
+              Right values refused: {live.right_refused}. Not found: {live.not_found}.
+              {live.not_run > 0 && ` Not run: ${live.not_run}.`}
+            </li>
+          </>
+        ) : (
+          <li className="text-assumed">The live model has not been measured on this machine.</li>
+        )}
+      </ul>
+      {live && (
+        <details className="border-t border-slate-150 px-4 py-2 text-[11px]">
+          <summary className="cursor-pointer text-slate-600">Every field</summary>
+          <table className="mt-2 w-full text-left">
+            <tbody className="divide-y divide-slate-100">
+              {live.rows.map((r) => (
+                <tr key={r.key}>
+                  <td className="py-1 pr-3 font-mono">{r.key}</td>
+                  <td className="py-1 pr-3">{r.outcome.replace("_", " ")}</td>
+                  <td className="py-1 pr-3">read {r.read ?? "nothing"}</td>
+                  <td className="py-1">expected {r.expected}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
+    </Card>
   );
 }
 

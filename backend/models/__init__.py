@@ -1,6 +1,7 @@
 from backend.models.core import (
     SOURCE_RANK,
     AuditEvent,
+    AuthSession,
     CheckStatus,
     ComplianceCheck,
     Confidentiality,
@@ -14,7 +15,11 @@ from backend.models.core import (
     Metric,
     MetricStatus,
     OutputVersion,
+    Release,
     Run,
+    RunDocument,
+    Signoff,
+    User,
     VerificationStatus,
     utcnow,
 )
@@ -23,5 +28,6 @@ __all__ = [
     "SOURCE_RANK", "AuditEvent", "CheckStatus", "ComplianceCheck", "Confidentiality",
     "Conflict", "Criticality", "Document", "DocumentType", "Exception_", "ExtractedField",
     "FieldDecision", "Metric", "MetricStatus", "OutputVersion", "Run",
-    "VerificationStatus", "utcnow",
+    "VerificationStatus", "utcnow", "AuthSession", "Release", "RunDocument",
+    "Signoff", "User",
 ]

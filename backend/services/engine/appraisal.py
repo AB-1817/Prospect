@@ -29,6 +29,7 @@ from backend.models.core import (
     Document,
     ExtractedField,
     FieldDecision,
+    Run,
     VerificationStatus,
 )
 from backend.services.engine import calc
@@ -57,11 +58,21 @@ class Fact:
     reviewer: str = ""
     rationale: str = ""
     field_id: int | None = None
+    document_id: int | None = None
+    checksum: str = ""
+    published_on: str | None = None
+    #: What the page says about the cell: row, column, period, basis.
+    cell: dict | None = None
+
+    @property
+    def basis(self) -> str | None:
+        return (self.cell or {}).get("basis")
 
     @property
     def citation(self) -> str:
         if self.origin == "reviewer":
-            return f"Reviewer decision by {self.reviewer}"
+            return (f"Reviewer decision by {self.reviewer}"
+                    + (f", {self.source_doc} p.{self.page}" if self.page else ""))
         if self.page is None:
             return self.source_doc or "source not recorded"
         return f"{self.source_doc} p.{self.page}"
@@ -85,7 +96,9 @@ class Fact:
             "page": self.page, "quote": self.quote, "bbox": self.bbox,
             "origin": self.origin, "reviewer": self.reviewer,
             "rationale": self.rationale, "citation": self.citation,
-            "field_id": self.field_id,
+            "field_id": self.field_id, "document_id": self.document_id,
+            "checksum": self.checksum, "published_on": self.published_on,
+            "basis": self.basis, "cell": self.cell,
         }
 
 
@@ -101,6 +114,9 @@ class Appraisal:
     policy_version: str = ""
     policy_hash: str = ""
     model_name: str = ""
+    #: The decision date, and what it kept out: field key -> why.
+    as_of: str | None = None
+    not_yet_public: dict[str, str] = dc_field(default_factory=dict)
 
     # ------------------------------------------------------------ accessors
 
@@ -143,7 +159,8 @@ class Appraisal:
             "withheld": dict(self.withheld),
             "exposure": self.exposure.to_dict() if self.exposure else None,
             "policy_version": self.policy_version, "policy_hash": self.policy_hash,
-            "model_name": self.model_name,
+            "model_name": self.model_name, "as_of": self.as_of,
+            "not_yet_public": dict(self.not_yet_public),
         }
 
 
@@ -171,18 +188,32 @@ def _exact(ef: ExtractedField) -> Decimal | None:
     return _dec(ef.value_num) if ef.value_num is not None else None
 
 
-def collect_facts(db: Session, run_id: str) -> tuple[dict[str, Fact], dict[str, str]]:
-    """Verified readings and reviewer decisions, with conflicts withheld."""
-    withheld: dict[str, str] = {}
+def admissible(doc: Document | None, as_of: str | None) -> tuple[bool, str]:
+    """May a decision taken on `as_of` rest on this document?"""
+    if not as_of:
+        return True, ""
+    if doc is None:
+        return False, "it names no source document, so its date is unknown"
+    if not doc.published_on:
+        return False, (f"the publication date of {doc.file_name} is unknown; a "
+                       f"reviewer must record it before it can be used as of {as_of}")
+    if doc.published_on > as_of:
+        return False, (f"{doc.file_name} was published on {doc.published_on}, "
+                       f"after the decision date {as_of}")
+    return True, ""
 
-    open_conflicts = db.execute(
-        select(Conflict).where(Conflict.run_id == run_id, Conflict.resolved.is_(False))
-    ).scalars().all()
-    for c in open_conflicts:
-        withheld[c.field_key] = (
-            f"{len(c.candidates)} sources disagree and no one has chosen; "
-            f"the field is withheld rather than guessed"
-        )
+
+def collect_facts(db: Session, run_id: str, as_of: str | None = None,
+                  not_yet_public: dict[str, str] | None = None,
+                  ) -> tuple[dict[str, Fact], dict[str, str]]:
+    """Verified readings and reviewer decisions, with conflicts withheld.
+
+    With a decision date, only documents already public on that date are
+    consulted. A later or undated document contributes nothing: no fact, no
+    side of a conflict, and no support for a decision.
+    """
+    withheld: dict[str, str] = {}
+    late = not_yet_public if not_yet_public is not None else {}
 
     rows = db.execute(
         select(ExtractedField, Document)
@@ -191,54 +222,103 @@ def collect_facts(db: Session, run_id: str) -> tuple[dict[str, Fact], dict[str, 
                ExtractedField.status == VerificationStatus.VERIFIED)
         .order_by(ExtractedField.pass_index, ExtractedField.id)
     ).all()
+    allowed: set[int] = set()
+    for ef, doc in rows:
+        ok, why = admissible(doc, as_of)
+        if ok:
+            allowed.add(ef.id)
+        else:
+            late.setdefault(ef.field_key, why)
+
+    open_conflicts = db.execute(
+        select(Conflict).where(Conflict.run_id == run_id, Conflict.resolved.is_(False))
+    ).scalars().all()
+    for c in open_conflicts:
+        if as_of and c.candidates:
+            live = {str(x.get("canonical_value") or x.get("value"))
+                    for x in c.candidates
+                    if x.get("field_id") is None or x.get("field_id") in allowed}
+            if len(live) < 2:
+                continue
+        withheld[c.field_key] = (
+            f"{len(c.candidates)} sources disagree and no one has chosen; "
+            f"the field is withheld rather than guessed"
+        )
 
     facts: dict[str, Fact] = {}
     for ef, doc in rows:
-        if ef.field_key in withheld or ef.field_key in facts:
+        if ef.id not in allowed or ef.field_key in withheld or ef.field_key in facts:
             continue
-        facts[ef.field_key] = Fact(
-            key=ef.field_key, label=ef.label,
-            value=_exact(ef),
-            text=ef.raw_value,
-            unit=ef.canonical_unit or ef.unit, period=ef.period,
-            source_doc=doc.file_name if doc else "",
-            source_type=doc.doc_type.value if doc else "",
-            page=ef.page, quote=ef.quote or "", bbox=ef.bbox,
-            field_id=ef.id,
-        )
+        facts[ef.field_key] = _fact(ef, doc)
 
     # A decision outranks a reading, and resolves whatever was withheld.
     decisions = db.execute(
         select(FieldDecision).where(FieldDecision.run_id == run_id,
                                     FieldDecision.superseded.is_(False))
-        .order_by(FieldDecision.decided_at)
+        .order_by(FieldDecision.decided_at, FieldDecision.id)
     ).scalars().all()
     for d in decisions:
-        base = facts.get(d.field_key)
-        chosen = None
-        if d.chosen_field_id is not None:
-            chosen = db.get(ExtractedField, d.chosen_field_id)
-        src_doc = db.get(Document, chosen.document_id) if chosen and chosen.document_id else None
-        facts[d.field_key] = Fact(
-            key=d.field_key,
-            label=(chosen.label if chosen else (base.label if base else d.field_key)),
-            value=_dec(d.override_value_num) if d.override_value_num is not None
-            else (_exact(chosen) if chosen else None),
-            text=d.override_value if d.override_value is not None
-            else (chosen.raw_value if chosen else None),
-            unit=d.override_unit or (chosen.canonical_unit if chosen else None),
-            period=chosen.period if chosen else (base.period if base else None),
-            source_doc=src_doc.file_name if src_doc else (base.source_doc if base else ""),
-            source_type=src_doc.doc_type.value if src_doc else "",
-            page=chosen.page if chosen else None,
-            quote=(chosen.quote or "") if chosen else "",
-            bbox=chosen.bbox if chosen else None,
-            origin="reviewer", reviewer=d.reviewer, rationale=d.rationale,
-            field_id=chosen.id if chosen else None,
-        )
+        chosen = db.get(ExtractedField, d.chosen_field_id) if d.chosen_field_id else None
+        doc_id = chosen.document_id if chosen else d.evidence_document_id
+        doc = db.get(Document, doc_id) if doc_id else None
+        ok, why = admissible(doc, as_of)
+        if not ok:
+            if d.field_key not in facts:
+                late.setdefault(d.field_key, why)
+            continue
+        if chosen:
+            fact = _fact(chosen, doc)
+        else:
+            base = facts.get(d.field_key)
+            cell = (d.evidence_report or {}).get("cell") or None
+            fact = Fact(
+                key=d.field_key, label=base.label if base else d.field_key,
+                value=_dec(d.canonical_text if d.canonical_text is not None
+                           else d.override_value),
+                text=d.override_value, unit=d.override_unit,
+                period=base.period if base else (cell or {}).get("period"),
+                source_doc=doc.file_name if doc else "",
+                source_type=doc.doc_type.value if doc else "",
+                page=d.evidence_page, quote=d.evidence_quote or "",
+                bbox=d.evidence_bbox, cell=cell,
+                document_id=doc.id if doc else None,
+                checksum=doc.checksum_sha256 if doc else "",
+                published_on=doc.published_on if doc else None,
+            )
+        fact.origin, fact.reviewer, fact.rationale = "reviewer", d.reviewer, d.rationale
+        facts[d.field_key] = fact
         withheld.pop(d.field_key, None)
 
+    for key in facts:
+        late.pop(key, None)
     return facts, withheld
+
+
+def _fact(ef: ExtractedField, doc: Document | None) -> Fact:
+    return Fact(
+        key=ef.field_key, label=ef.label, value=_exact(ef), text=ef.raw_value,
+        unit=ef.canonical_unit or ef.unit, period=ef.period,
+        source_doc=doc.file_name if doc else "",
+        source_type=doc.doc_type.value if doc else "",
+        page=ef.page, quote=ef.quote or "", bbox=ef.bbox, field_id=ef.id,
+        document_id=doc.id if doc else None,
+        checksum=doc.checksum_sha256 if doc else "",
+        published_on=doc.published_on if doc else None,
+        cell=(ef.gate_report or {}).get("cell"),
+    )
+
+
+def _note_mixed_basis(facts: dict[str, Fact],
+                      metrics: dict[str, MetricResult]) -> None:
+    """Say so when one measure spans consolidated and standalone figures."""
+    for m in metrics.values():
+        bases = {i.key: facts[i.key].basis for i in m.inputs
+                 if i.key in facts and facts[i.key].basis}
+        if len(set(bases.values())) > 1:
+            warning = ("Mixed accounting basis: "
+                       + ", ".join(f"{k} is {v}" for k, v in sorted(bases.items()))
+                       + ". The comparison is indicative only.")
+            m.note = f"{m.note} {warning}".strip()
 
 
 # ----------------------------------------------------------------- metrics
@@ -514,10 +594,15 @@ def policy_values(facts: dict[str, Fact],
 
 def build(db: Session, run_id: str, *, issuer: str = "",
           exposure: ExposurePosition | None = None,
-          model_name: str = "") -> Appraisal:
-    """Assemble the whole appraisal for one run."""
-    facts, withheld = collect_facts(db, run_id)
+          model_name: str = "", as_of: str | None = None) -> Appraisal:
+    """Assemble the whole appraisal for one run, as of its decision date."""
+    if as_of is None:
+        as_of = db.execute(select(Run.decision_date).where(
+            Run.run_id == run_id)).scalar_one_or_none()
+    late: dict[str, str] = {}
+    facts, withheld = collect_facts(db, run_id, as_of, late)
     metrics = compute_metrics(facts)
+    _note_mixed_basis(facts, metrics)
     engine = PolicyEngine()
     values = policy_values(facts, metrics)
     values.update(_exposure_values(exposure))
@@ -532,5 +617,5 @@ def build(db: Session, run_id: str, *, issuer: str = "",
         run_id=run_id, issuer=name, facts=facts, metrics=metrics, checks=checks,
         withheld=withheld, exposure=exposure,
         policy_version=engine.policy.version, policy_hash=engine.policy.hash,
-        model_name=model_name,
+        model_name=model_name, as_of=as_of, not_yet_public=late,
     )

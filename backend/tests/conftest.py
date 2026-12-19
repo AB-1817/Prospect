@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
@@ -13,9 +14,51 @@ from backend.models.core import (
     Confidentiality,
     Document,
     DocumentType,
+    AuthSession,
     ExtractedField,
+    Run,
+    RunDocument,
+    User,
     VerificationStatus,
+    utcnow,
 )
+from backend.services import auth
+
+
+#: Modules that read the supplied case documents rather than fixtures. That
+#: is deliberate -- it is what makes them catch what they catch -- but the
+#: package is not ours to redistribute, so on a machine without it these
+#: skip with a reason instead of failing with a missing file.
+NEEDS_SOURCES = (
+    "test_annotations.py", "test_locator.py", "test_ocr.py", "test_pdf_parser.py",
+    "test_pipeline.py", "test_router.py", "test_verifier.py",
+)
+
+
+def have_sources() -> bool:
+    from backend.config import settings
+
+    return any(settings.sources_dir.rglob("*.pdf"))
+
+
+def pytest_collection_modifyitems(config, items):
+    if have_sources():
+        return
+    from backend.config import settings
+
+    skip = pytest.mark.skip(
+        reason=f"the supplied case documents are not in {settings.sources_dir}; "
+               f"place the package there to run the tests that read the real PDFs")
+    for item in items:
+        if item.path.name in NEEDS_SOURCES:
+            item.add_marker(skip)
+
+
+@pytest.fixture
+def sources():
+    """Skip a single test that needs the supplied documents."""
+    if not have_sources():
+        pytest.skip("the supplied case documents are not on this machine")
 
 
 @pytest.fixture
@@ -86,13 +129,13 @@ TONBO_FACTS: dict[str, tuple] = {
     "pat_q1fy27": ("Profit after tax, Q1 FY2027", "(177.37)",
                    Decimal("-17.737"), "INR_CRORE", "Q1FY2027", 329,
                    "Profit for the period (177.37)"),
-    "net_worth_fy26": ("Net worth, FY2026", "6,108.40", Decimal("610.840"),
-                       "INR_CRORE", "FY2026", 335, "Total equity 6,108.40"),
+    "net_worth_fy26": ("Net worth, FY2026", "5,531.59", Decimal("553.159"),
+                       "INR_CRORE", "FY2026", 428, "Net Worth (I) 5,531.59"),
     "diluted_eps_fy26": ("Diluted EPS, FY2026", "8.88", Decimal("8.88"),
                          "INR", "FY2026", 138, "Diluted EPS 8.88"),
-    "nav_per_share_fy26": ("Net asset value per share, FY2026", "106.64",
-                           Decimal("106.64"), "INR", "FY2026", 138,
-                           "Net asset value per Equity Share 106.64"),
+    "nav_per_share_fy26": ("Net asset value per share, FY2026", "96.57",
+                           Decimal("96.57"), "INR", "FY2026", 428,
+                           "Net asset value per Equity Share 96.57"),
     "anchor_total_shares": ("Anchor allocation, shares", "3,648,013",
                             Decimal("3648013"), "SHARES", None, 1,
                             "3,648,013 Equity Shares to Anchor Investors"),
@@ -133,6 +176,8 @@ def tonbo(db):
     for d in docs.values():
         db.add(d)
     db.flush()
+    for d in docs.values():
+        db.add(RunDocument(run_id=RUN, document_id=d.id, added_by="fixture"))
 
     for key, (label, raw, value, unit, period, page, quote) in TONBO_FACTS.items():
         doc = docs[_DOC_FOR.get(key, "rhp")]
@@ -192,3 +237,47 @@ def add_fields(db, mapping: dict[str, tuple], doc_type=DocumentType.RHP):
 def tonbo_full(tonbo):
     """The seeded run plus the placeholder revenue lines."""
     return add_fields(tonbo, SYNTHETIC_REVENUE)
+
+
+# ------------------------------------------------------------------ the app
+
+@pytest.fixture
+def people(db):
+    """One signed-in person per role, as request headers."""
+    out = {}
+    for role in auth.ROLES:
+        user = User(username=role, display_name=f"{role.capitalize()} Person",
+                    role=role, password_hash="not-a-usable-hash")
+        db.add(user)
+        db.flush()
+        token = f"token-{role}"
+        db.add(AuthSession(token_hash=auth._digest(token), user_id=user.id,
+                           expires_at=utcnow() + timedelta(hours=1)))
+        out[role] = {"Authorization": f"Bearer {token}"}
+    db.commit()
+    return out
+
+
+@pytest.fixture
+def api(tonbo_full, monkeypatch, tmp_path):
+    """The app, talking to the seeded in-memory database."""
+    from fastapi.testclient import TestClient
+
+    from backend import main
+    from backend.db import get_db
+    from backend.services.output import paths
+
+    def output_dir(run_id):
+        d = tmp_path / "outputs" / run_id
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    monkeypatch.setattr(main, "upgrade", lambda engine: [])
+    monkeypatch.setattr(paths, "output_dir", output_dir)
+    tonbo_full.add(Run(run_id=RUN, issuer="Tonbo Imaging India Limited",
+                       stage="extraction"))
+    tonbo_full.commit()
+    main.app.dependency_overrides[get_db] = lambda: tonbo_full
+    with TestClient(main.app) as client:
+        yield client
+    main.app.dependency_overrides.clear()
