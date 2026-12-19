@@ -46,6 +46,23 @@ class StubModel:
         return LlmReply(self.default, False, self.model, {})
 
 
+class SecondReader(StubModel):
+    """Answers the first read one way and the re-read another."""
+
+    #: `second` on a reader means the other model in the chain, so the
+    #: re-read answer is not called that.
+    def __init__(self, first: Extraction, reread: Extraction):
+        super().__init__({})
+        self.first, self.reread = first, reread
+
+    def extract(self, prompt: str, temperature: float = 0.0, attempts: int = 1,
+                key: str | None = None, document: str = "") -> LlmReply:
+        self.prompts.append(prompt)
+        again = "Do not rely on any earlier answer" in prompt
+        return LlmReply(self.reread if again else self.first, False,
+                        self.model, {})
+
+
 @pytest.fixture
 def rhp_doc(db):
     doc = Document(
@@ -148,6 +165,39 @@ class TestSecondPass:
     def test_an_optional_field_is_read_once(self, db, rhp_doc):
         _, llm = run_with(db, rhp_doc, {}, only=["lead_managers"])
         assert len(llm.prompts) == 1
+
+    def test_a_contradicting_second_reading_holds_the_field(self, db, rhp_doc):
+        """Two values, one page. The system holds rather than picking."""
+        other = TRUE_PAT.model_copy(update={"value": "727.57"})
+        llm = SecondReader(TRUE_PAT, other)
+        report = ExtractionPipeline(db, RUN, llm=llm).run(rhp_doc, only=["pat_fy26"])
+        assert report.failed == 1
+        row = db.query(ExtractedField).filter_by(field_key="pat_fy26").one()
+        assert row.status == VerificationStatus.FAILED
+        assert "disagree" in row.missing_reason
+
+    def test_a_silent_second_reading_does_not_overturn_a_proven_one(
+            self, db, rhp_doc):
+        """Finding nothing is not evidence against a reading proved on the page.
+
+        The first reading cleared every check: the sentence was on the cited
+        page, the figure was inside it, and the page's own column heading put
+        it in the FY2026 column. A second reader that missed it has produced
+        no evidence against any of that. Holding the field here threw away
+        ten correct readings in the December measurement.
+        """
+        nothing = Extraction(found=False, confidence=0.0,
+                             not_found_reason="not on these pages")
+        llm = SecondReader(TRUE_PAT, nothing)
+        report = ExtractionPipeline(db, RUN, llm=llm).run(rhp_doc, only=["pat_fy26"])
+        assert report.verified == 1
+
+        row = db.query(ExtractedField).filter_by(field_key="pat_fy26").one()
+        assert row.status == VerificationStatus.VERIFIED
+        assert row.gate_report["second_reader"] is None, (
+            "it was not corroborated, so no corroborating model is named")
+        assert any("not corroborated" in a for a in row.gate_report["advisories"]), (
+            "and the reader is told so")
 
 
 class TestRouting:
