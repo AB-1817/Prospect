@@ -117,6 +117,15 @@ class BuildResult:
 
 # ------------------------------------------------------------------ builder
 
+def status_line(stamp: dict | None) -> str:
+    """The one sentence every output carries about its own standing."""
+    stamp = stamp or {}
+    if stamp.get("status") == "approved":
+        return (f"FINAL - APPROVED by {stamp.get('approved_by')} on "
+                f"{stamp.get('approved_at')}")
+    return "DRAFT - NOT APPROVED"
+
+
 class WorkingBook:
     """Builds the workbook and the reconciliation manifest together."""
 
@@ -157,8 +166,9 @@ class WorkingBook:
     ]
 
     def __init__(self, appraisal: Appraisal, *, version: int = 1,
-                 reviewer: str = "Reviewer"):
+                 reviewer: str = "Reviewer", stamp: dict | None = None):
         self.ap = appraisal
+        self.stamp = stamp or {"status": "draft"}
         self.version = version
         self.reviewer = reviewer
         self.wb = Workbook()
@@ -173,7 +183,11 @@ class WorkingBook:
     # -- small helpers ----------------------------------------------------
 
     def _title(self, ws, text: str, span: int = 8) -> None:
-        ws["A1"] = text
+        mark = status_line(self.stamp)
+        ws["A1"] = f"{text}   [{mark}]"
+        ws.oddHeader.center.text = mark
+        ws.sheet_properties.tabColor = (
+            "1E7A3C" if self.stamp.get("status") == "approved" else "A32020")
         ws["A1"].font = H1
         for c in range(1, span + 1):
             ws.cell(row=1, column=c).fill = FILL_H1
@@ -890,6 +904,9 @@ class WorkingBook:
             ("Run", self.ap.run_id),
             ("Issuer", self.ap.issuer or "-"),
             ("Version", str(self.version)),
+            ("Release status", status_line(self.stamp)),
+            ("Decision date", self.ap.as_of or "not set"),
+            ("Evidence version", self.stamp.get("evidence_hash") or "-"),
             ("Generated", self._generated),
             ("Extraction model", self.ap.model_name or "-"),
             ("Policy version", self.ap.policy_version),
@@ -985,5 +1002,6 @@ class WorkingBook:
 
 
 def generate(appraisal: Appraisal, path: str | Path, *, version: int = 1,
-             reviewer: str = "Reviewer") -> BuildResult:
-    return WorkingBook(appraisal, version=version, reviewer=reviewer).build(path)
+             reviewer: str = "Reviewer", stamp: dict | None = None) -> BuildResult:
+    return WorkingBook(appraisal, version=version, reviewer=reviewer,
+                       stamp=stamp).build(path)

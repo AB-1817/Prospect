@@ -1,6 +1,7 @@
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
-pydantic==2.10.4
+# google-genai needs 2.12 or newer; the pin below is what this was tested on.
+pydantic==2.14.4
 pydantic-settings==2.7.0
 sqlalchemy==2.0.36
 psycopg2-binary==2.9.10

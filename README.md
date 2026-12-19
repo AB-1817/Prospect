@@ -16,19 +16,23 @@ ships empty, on purpose.
 
 ---
 
-## The four rules
+## The rules
 
 These are structural, not aspirational. Each is enforced by code, and there is
 a test that fails if it stops being true.
 
 | Rule | Where it is enforced |
 |---|---|
+| **No number without the cell it sits in.** | `services/extractor/cellproof.py` — a page and a row are not enough. The figure's row label, column heading, period, accounting basis and scale are read from the page's own coordinates. A restated statement prints four years side by side, so ₹727.57 Mn offered as FY2026 is refused: the page says it is FY2025. A cell the page cannot settle is refused too. |
 | **No number without a page.** | `services/extractor/verifier.py` — the quote must be found on the cited page and the figure must lie inside the quote, or the value is rejected and never reaches an output. |
+| **No identity without a sign-in.** | `routers/deps.py` — a name or a role in a header or a request body is not read at all. Identity comes from a session token, every decision carries the account that made it, and a request body naming a reviewer is rejected rather than ignored. |
+| **No final release without a second person.** | `services/release_control.py` — a draft is a working paper. A final release needs an account whose role is to approve, who did not prepare the case, with every blocking item closed against the same evidence hash and the same policy file the draft was built from. |
+| **Nothing the day did not know.** | `services/engine/appraisal.py` — a case has a decision date. A document published after it, or whose publication date nobody has recorded, takes no part in the appraisal, so November's results cannot quietly improve an October decision. |
 | **No calculation inside a model.** | `services/engine/calc.py` — every metric is `decimal.Decimal` arithmetic over verified facts. The model is asked only to read. It is never asked to compute, compare, conclude or recommend. |
 | **No silent choice between disagreeing sources.** | `services/conflicts.py` — when two documents state different values for one field, the field is withheld from every output until a person picks one and types why. |
 | **No automated conclusion under an uncertain policy version.** | `services/policy/engine.py` — a rule whose input did not clear verification is `blocked`; a rule the documents never supplied is `manual_review`. Neither is counted as a conclusion. |
 
-A fifth is served at `GET /api/principles` and is the reason the note has no
+One more is served at `GET /api/principles` and is the reason the note has no
 recommendation in it.
 
 ---
@@ -72,13 +76,13 @@ rather than a claim.
 
 | | |
 |---|---|
-| **Field catalogue** | 49 fields, 25 critical, frozen with a digest. Each names its expected unit, period, source tier and the sections it may be sought in. |
+| **Field catalogue** | 55 fields, 25 critical, frozen with a digest. Each names its expected unit, period, source tier, the row wording it must sit in, and the sections it may be sought in. |
 | **Source hierarchy** | 6 tiers: RHP > exchange and price-band filings > anchor intimation > investment policy > approved public snapshots > previous notes. |
-| **Policy** | 7 mandatory checks and 2 exposure limits, as YAML with clause references a compliance officer can read. Every result is stamped with the policy file's hash. |
-| **Gold set** | 48 hand annotations — 37 asserted readings and 11 reasoned absences — each with its document, page and sentence, plus 6 witnesses that corroborate from a second source and are not scored. |
-| **Tests** | 377, including the whole gold set pushed through the real gate against the real PDFs. |
-| **API** | 42 routes. |
-| **UI** | 8 screens: Documents, Extraction, Conflicts, Calculations, Policy, Outputs, Audit, Scorecard. |
+| **Policy** | 7 mandatory checks as YAML with clause references a compliance officer can read, plus a separate exposure engine: RBI's aggregate and direct capital-market ceilings kept apart from the bank's own internal limits, in `data/exposure_limits.yaml`. Every result is stamped with the policy file's hash. |
+| **Gold set** | 54 hand annotations — 47 asserted readings and 7 reasoned absences — each with its document, page and sentence, plus 6 witnesses that corroborate from a second source and are not scored. |
+| **Tests** | 463, including the whole gold set pushed through the real gate against the real PDFs. Without the supplied package, 318 run and 145 skip with a reason. |
+| **API** | 58 routes, every one of them behind a session. |
+| **UI** | 9 screens: Documents, Extraction, Conflicts, Calculations, Policy, Decision support, Outputs, Audit, Scorecard. |
 
 ### The gold set does two jobs
 
@@ -95,38 +99,45 @@ nine correct readings, bracketed negatives asked for in the prompt and then
 stripped by the parser, among others — and it caught four annotations that
 were themselves wrong, where the gate was right to refuse them.
 
-### Two figures in the supplied sample output that the prospectus contradicts
+### A figure in the supplied sample workbook that the prospectus contradicts
 
 Found by the gate, not by looking for them:
 
 | Field | Sample output | What the RHP states | Page |
 |---|---|---|---|
 | Net worth, FY2026 | ₹610.84 Cr | ₹553.159 Cr (5,531.59 million) | printed 428 |
-| NAV per share, FY2026 | 106.64 | 96.57 | printed 428 |
 
-Both are recorded in `backend/data/gold_set.yaml` with the page, as part of
+The sample workbook is wrong in `IPO Summary`, cell G21. The sample Word note
+carries the correct figure. This is recorded in `backend/data/gold_set.yaml` with the page, as part of
 the annotation note.
 
 ---
 
 ## Running it
 
-Python 3.10+, Node 18+.
+Python 3.12 (3.10+ should work; 3.12.2 is what this was built and measured
+on), Node 18+.
 
 **The supplied case documents are not in this repository.** They are not ours
 to redistribute, and part of the package is classified Confidential — the
 investment policy extract and the capital market exposure summary. The same
 rule is enforced in the code, so it would be strange to break it here. Place
 the package in `data/sources/`, keeping the organisers' folder names, before
-running the tests: a good many of them read the real PDFs rather than
-fixtures, which is deliberate and is why they catch what they catch.
+running the tests that read the real PDFs. Without it the suite still runs:
+318 tests pass and 145 skip, each naming the directory it wanted.
 
 ```bash
 pip install -r requirements-dev.txt
-cp .env.example .env            # a Gemini key is optional; see below
-python -m pytest backend/tests -q
+cp .env.example .env            # a model key is optional; see below
+python -m pytest backend/tests -q               # 463 passed, with the package
+python -m backend.users add you "Your Name" reviewer
 uvicorn backend.main:app --reload --port 8000
 ```
+
+There is no default account and no way in without one. `python -m backend.users
+demo` creates one account per role with random passwords and writes them to
+`storage/demo_credentials.txt`, which git ignores; `python -m backend.demo`
+calls it for you.
 
 ```bash
 cd frontend && npm install && npm run dev      # http://localhost:5173
@@ -141,28 +152,38 @@ To build a complete run from the bundled documents in one command:
 python -m backend.demo
 ```
 
-That registers the documents, reads every field, puts each reading through the
-gate, scans for conflicts, computes the appraisal, writes and reconciles the
-four outputs, and prints the scorecard. Add `--model` to read with Gemini
-instead of the hand annotations; everything downstream is identical.
-[`DEMO.md`](DEMO.md) is the walkthrough for showing it to someone.
+That creates the demo accounts, registers the documents, reads every field,
+puts each reading through the gate, scans for conflicts, computes the appraisal
+as it stood on 15 October 2026, writes and reconciles the four outputs, prints
+the scorecard — and then tries three things that must fail: a figure taken from
+the wrong year's column, an approval by the person who prepared the draft, and
+an approval while items are still open. It prints the refusal for each.
+
+Add `--model` to read with the configured model instead of the hand
+annotations; everything downstream is identical. [`DEMO.md`](DEMO.md) is the
+walkthrough for showing it to someone.
 
 ### Without an API key
 
 Everything but the live extraction pass runs with no key at all. The gold set
-stands in for the model, through the same gate, which makes a complete
-end-to-end demonstration possible offline. With a key
-(free, from <https://aistudio.google.com/apikey>) the extraction screen runs
-Gemini 2.0 Flash against the routed pages for real; put it in `.env` as
-`GEMINI_API_KEY`.
+stands in for the model, through the same gate — and a run built that way is
+labelled **seeded** on every screen, because a benchmark that reads its own
+answer key proves nothing about a model. The scorecard refuses to report an
+extraction accuracy for such a run at all.
+
+With a key the extraction screen reads the routed pages for real. Groq is what
+this prototype was measured with (free, from <https://console.groq.com/keys>):
+`openai/gpt-oss-120b` reads, and `qwen/qwen3.8-27b` reads every critical field
+again, independently. Two passes of one model agreeing proves only that the
+model is consistent. A Gemini key works too; set either in `.env`.
 
 ### Database
 
 SQLite by default, so a clone runs with no setup. Point `DATABASE_URL` at a
-Supabase Postgres URI for the hosted deployment. The schema is created at
-startup from the SQLAlchemy models and the create is idempotent; there is no
-migration history, because this prototype has had one schema and inventing a
-migration chain for it would be ceremony rather than engineering.
+Supabase Postgres URI for the hosted deployment. `backend/migrate.py` runs at
+startup: it creates new tables and adds new nullable columns, and does nothing
+else. Nothing is dropped, renamed or rewritten, because an audit trail that a
+schema change can edit is not an audit trail.
 
 ### Scanned documents
 
@@ -238,25 +259,83 @@ counted over, and whatever qualifies it. A criterion the system cannot measure
 reports as **not measured** — not as zero, which would be a claim, and not as
 full marks, which would be a lie.
 
-Against the bundled Tonbo package, with the gold set standing in for the model:
+Against the bundled Tonbo package, with the gold set standing in for the model
+(so extraction accuracy is deliberately not reported — see below):
 
 | Criterion | Target | Measured | |
 |---|---|---|---|
-| Extraction accuracy | ≥95% | **100.00%** | 48 of 48 annotated fields |
-| Numerical accuracy | 100% | **100.00%** | 86 of 86 workbook formulas re-derived in Python |
-| Source traceability | 100% | **100.00%** | 37 of 37 facts carry a page and a sentence |
+| Extraction accuracy | ≥95% | *not measured here* | the case was seeded from the answer key; the live figure is below |
+| Numerical accuracy | 100% | **100.00%** | 90 of 90 workbook formulas re-derived in Python |
+| Source traceability | 100% | **100.00%** | 45 of 45 facts carry a page and a sentence |
 | Policy checks concluded | 100% | **57.14%** | 4 of 7; three are held for a person, each with its reason printed |
-| Output completeness | ≥90% | **90.91%** | 40 of 44 critical fields and engine metrics |
+| Output completeness | ≥90% | **95.45%** | 42 of 44 critical fields and engine metrics |
 | Productivity | ≥60% | *not measured* | the baseline is a person's hours, which this system cannot observe |
-| Auditability | 100% | **100.00%** | 79 of 79 events, every hash recomputed |
+| Auditability | 100% | **100.00%** | every event's hash recomputed and matching |
 
-Two of these deserve their definitions stated plainly, because a looser
+---
+
+## What the model actually does, measured
+
+`python -m backend.evaluate --live` reads every annotated field from the public
+documents with the live model and compares the result with the hand
+annotations. Measured 19 December 2026, on **one issuer**, with
+`openai/gpt-oss-120b`:
+
+| | |
+|---|---|
+| Fields attempted | 46 |
+| Read correctly **and** accepted by the gate | 22 |
+| Accepted but not matching the annotation | 1 |
+| Wrong, and refused by the gate | 10 |
+| **Right, but refused by the gate** | 9 |
+| Nothing found | 4 |
+
+Read that table pessimistically, because that is how it is meant to be read.
+Just under half the catalogue comes out usable end to end. Ten wrong readings
+were stopped — including the one this whole system exists for, the model
+offering the FY2025 profit (₹727.57 Mn) and the June-quarter loss where FY2026
+was asked for. Nine correct readings were refused by checks that are too
+strict: a value quoted with its surrounding words (`Up to 14,000 Equity Shares
+of face value of ₹2 each`), a figure in a table whose column heading the page
+prints too far above the row. Those are our defects, not the model's, and they
+cost coverage rather than correctness.
+
+The single accepted mismatch is `listing_exchanges`: the model answered
+`BSE Limited ("BSE") and National Stock Exchange of India Limited ("NSE")`
+where the annotation reads the same two names without the prospectus's own
+abbreviations. We have left it counted as a mismatch rather than widen the
+comparison to suit ourselves.
+
+Measured separately, with no model involved — every annotated reading pushed
+through the gate, and then every *other* figure printed in the same table row
+offered in its place:
+
+| | |
+|---|---|
+| Correct readings accepted | 47 of 47 |
+| **Wrong neighbouring figures accepted** | **0 of 83** |
+
+That second line is the point of the cell proof. Eighty-three times a figure
+from the next column or the next row was offered as the answer, and eighty-three
+times the page's own headings were used to refuse it.
+
+Two caveats we will not bury. The prompt and the page layout were tuned while
+looking at a handful of fields of this same prospectus, so these numbers are
+optimistic for a second issuer in a way we cannot quantify from one case. And
+one issuer is one issuer: nothing here says how the system reads a different
+registrar's typesetting.
+
+---
+
+Two of these deserve their definitions stated plainlyTwo of these deserve their definitions stated plainly, because a looser
 reading of either would flatter us.
 
 **Extraction accuracy** is counted over every annotated field, and a field the
 system failed to read counts against it. It is not "of the fields we returned,
 how many were right" — that definition lets a system score well by returning
-almost nothing.
+almost nothing. On a seeded run the scorecard reports it as *not measured*
+rather than as 100%, because the readings and the answer key would be the same
+hand's work.
 
 **Policy checks concluded** counts rules that reached pass, fail *or*
 conditional. A rule that fails is the system working. What is *not* counted is
@@ -275,25 +354,37 @@ be timed by the team and entered beside this number.
 
 ```
 backend/
-  main.py                     42 routes, CORS, startup schema
-  models/core.py              10 tables
+  main.py                     58 routes, CORS, startup migration, session guard
+  migrate.py  users.py        additive schema upgrade, account management
+  evaluate.py                 measures the gate and the live model
+  models/core.py              users, sessions, releases, sign-offs, and the rest
   services/
     ingest.py                 registry, SHA-256, classification by file name
     parser/                   PyMuPDF text with coordinates, section map,
                               printed-page ↔ PDF-index labelling
-    extractor/                router, Gemini client, verification gate,
-                              field catalogue, gold-set annotations
+    extractor/                router, model clients (Groq, Gemini), the
+                              verification gate, cell proof, field catalogue,
+                              gold-set annotations
     engine/                   Decimal calc with lineage, guards, units
     policy/                   rules.yaml + evaluator
     output/                   Excel, Word, exception report, audit export,
                               the reconciler, and release
+    auth.py  decisions.py  release_control.py  case.py
+                              sign-in, reviewer decisions with evidence,
+                              draft-to-approved control
+    capacity.py  risk.py  lifecycle.py  semantics.py  package.py
+                              exposure against RBI and internal limits,
+                              questions for an analyst, lock-in and stop loss,
+                              gross-versus-net reconciliation, audit package
     conflicts.py  audit.py  exposure.py  scorecard.py
   data/
-    field_catalogue.yaml      49 fields, digest-stamped
-    gold_set.yaml             48 hand annotations
-  tests/                      377 tests
+    field_catalogue.yaml      55 fields, digest-stamped
+    gold_set.yaml             54 hand annotations
+    exposure_limits.yaml      RBI limits, kept apart from the bank's own
+    bank_position.yaml        SIMULATED position; see below
+  tests/                      463 tests
 frontend/src/
-  pages/                      the 8 screens
+  pages/                      the 9 screens
   components/                 primitives, PDF page viewer with highlight box
 ```
 
@@ -327,6 +418,47 @@ external service**: no confidential document is routed to the model, and the
 49 catalogue fields, exactly one (`credit_rating`) is sourced from a
 non-public document, and it is read locally.
 
+`services/extractor/pipeline.py` enforces it at the point of sending: a
+document above PUBLIC raises rather than being handed to a remote model, and
+the live evaluation reports which fields it did not send for that reason.
+
 Third-party components used: FastAPI, SQLAlchemy, Pydantic, PyMuPDF, openpyxl,
-python-docx, python-pptx, PyYAML, rapidfuzz, React, Vite, Tailwind, and Google
-Gemini 2.0 Flash for extraction only.
+python-docx, python-pptx, PyYAML, rapidfuzz, React, Vite, Tailwind, and a
+hosted model (Groq `openai/gpt-oss-120b` and `qwen/qwen3.8-27b`, or Google
+Gemini) for reading public pages only.
+
+---
+
+## What is simulated, and what is unconfirmed
+
+Stated here rather than in a footnote, because a figure that looks like the
+bank's own position and is not would be the most damaging thing in this
+repository.
+
+**The bank's capital position is invented.** `data/bank_position.yaml` holds
+round illustrative numbers — a Tier 1 of ₹10,000 Cr and so on — and every
+screen and output that uses them says so. They are there to exercise the
+exposure engine, not to describe AU Small Finance Bank. An authorised position
+can be placed at `storage/bank_position.yaml`, which git ignores, and is used
+in preference. The capital market exposure slide in the supplied package is
+read for what it actually states and is marked with its own "as on" date.
+
+**The RBI percentages are from secondary summaries.** The 40% aggregate and
+20% direct ceilings in `data/exposure_limits.yaml` are marked
+`confirmed_against_primary_text: false`, and the screen says so under the
+table. Compliance must check them against the Master Circular before anyone
+relies on a headroom figure.
+
+**The internal limits are ours, not the bank's.** A 12% internal ceiling and a
+₹50 Cr group cap are marked `simulated: true`. They are kept in a separate
+block from the regulatory ones precisely so that the two are never confused.
+
+**The attention thresholds in the risk engine are the team's judgement**, set
+out in `services/risk.py` where a reader can disagree with them. The engine
+raises questions for an analyst. It does not score the issue and it never says
+whether to subscribe.
+
+**The lifecycle screen tracks; it does not trade.** Lock-in is read from the
+prospectus (printed page 121: 50% of anchor shares for 30 days, 50% for 90).
+The allotment date is not in the prospectus at all, so a reviewer enters it
+with a source, and until they do the timeline says it is not recorded.

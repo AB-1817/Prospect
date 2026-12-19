@@ -1,0 +1,14 @@
+# SIMULATED. These are round example figures, not AU Small Finance Bank's.
+#
+# To use authorised figures, put a file with the same keys at
+# storage/bank_position.yaml, which git ignores, and set simulated: false.
+
+simulated: true
+label: "SIMULATED example bank, not AU Small Finance Bank's position"
+as_of: "2026-03-31"
+tier1_solo_cr: 10000
+tier1_consolidated_cr: 10400
+aggregate_cme_solo_cr: 900
+aggregate_cme_consolidated_cr: 950
+direct_cme_solo_cr: 300
+group_exposure_cr: 15

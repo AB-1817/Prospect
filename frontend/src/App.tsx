@@ -6,13 +6,15 @@ import {
   Routes,
   useParams,
 } from "react-router-dom";
-import { api, getIdentity, setIdentity, type Role } from "./lib/api";
+import { api } from "./lib/api";
+import { SignedIn, useSession } from "./lib/session";
 import type { Health, RunRow, RunSummary } from "./lib/types";
 import { Button, ErrorNote, Spinner } from "./components/primitives";
 import { Documents } from "./pages/Documents";
 import { Extraction } from "./pages/Extraction";
 import { Conflicts } from "./pages/Conflicts";
 import { Calculations } from "./pages/Calculations";
+import { Decision } from "./pages/Decision";
 import { Policy } from "./pages/Policy";
 import { Outputs } from "./pages/Outputs";
 import { Audit } from "./pages/Audit";
@@ -24,6 +26,7 @@ const SCREENS = [
   { to: "conflicts", label: "Conflicts" },
   { to: "calculations", label: "Calculations" },
   { to: "policy", label: "Policy" },
+  { to: "decision", label: "Decision support" },
   { to: "outputs", label: "Outputs" },
   { to: "audit", label: "Audit" },
   { to: "scorecard", label: "Scorecard" },
@@ -31,11 +34,13 @@ const SCREENS = [
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<Landing />} />
-      <Route path="/runs/:runId/*" element={<Workspace />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <SignedIn>
+      <Routes>
+        <Route path="/" element={<Landing />} />
+        <Route path="/runs/:runId/*" element={<Workspace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </SignedIn>
   );
 }
 
@@ -69,7 +74,10 @@ function Landing() {
 
   return (
     <div className="mx-auto max-w-3xl px-6 py-16">
-      <h1 className="text-2xl font-semibold text-ink">Prospect</h1>
+      <div className="flex items-baseline justify-between">
+        <h1 className="text-2xl font-semibold text-ink">Prospect</h1>
+        <Person className="text-slate-600" />
+      </div>
       <p className="mt-2 max-w-xl text-sm text-slate-600">
         An IPO appraisal is assembled here, not decided here. A model reads
         pages and proposes values; deterministic code verifies and calculates;
@@ -172,7 +180,7 @@ function Workspace() {
 
   return (
     <div className="min-h-screen">
-      <Header runId={runId} summary={summary} onRefresh={refresh} />
+      <Header runId={runId} summary={summary} />
       <nav className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
         <ol className="mx-auto flex max-w-[1500px] gap-1 overflow-x-auto px-6">
           {SCREENS.map((screen, index) => (
@@ -200,6 +208,7 @@ function Workspace() {
 
       <main className="mx-auto max-w-[1500px] px-6 py-6">
         {error && <ErrorNote error={error} />}
+        {summary && <Origin run={summary.run} />}
         <Routes>
           <Route index element={<Navigate to="documents" replace />} />
           <Route
@@ -220,6 +229,10 @@ function Workspace() {
             element={<Policy runId={runId} onChange={refresh} />}
           />
           <Route
+            path="decision"
+            element={<Decision runId={runId} onChange={refresh} />}
+          />
+          <Route
             path="outputs"
             element={<Outputs runId={runId} onChange={refresh} />}
           />
@@ -228,6 +241,42 @@ function Workspace() {
         </Routes>
       </main>
     </div>
+  );
+}
+
+/** Whose reading is this? Said on every screen, so a demo cannot mislead. */
+function Origin({ run }: { run: RunRow }) {
+  if (run.data_origin === "none") return null;
+  const seeded = run.data_origin !== "model";
+  return (
+    <p
+      className={`mb-4 rounded border px-3 py-2 text-xs ${
+        seeded
+          ? "border-amber-300 bg-amber-50 text-amber-900"
+          : "border-slate-200 bg-white text-slate-600"
+      }`}
+    >
+      {run.data_origin === "seeded"
+        ? "Seeded case: the figures were read by hand and passed through the same checks. No AI read these documents."
+        : run.data_origin === "mixed"
+          ? "Mixed case: some figures were read by hand and some by the model. Each field names its reader."
+          : `Read live by ${run.model_name || "the model"}.`}{" "}
+      {run.decision_date
+        ? `Only documents public by ${run.decision_date} are used.`
+        : "No decision date is set, so documents from any date are used."}
+    </p>
+  );
+}
+
+function Person({ className }: { className: string }) {
+  const { user, leave } = useSession();
+  return (
+    <p className={`text-[11px] ${className}`}>
+      {user.name}, {user.role}
+      <button onClick={leave} className="ml-3 underline underline-offset-2">
+        Sign out
+      </button>
+    </p>
   );
 }
 
@@ -264,21 +313,10 @@ function Badge({
 function Header({
   runId,
   summary,
-  onRefresh,
 }: {
   runId: string;
   summary: RunSummary | null;
-  onRefresh: () => void;
 }) {
-  const [identity, setLocalIdentity] = useState(getIdentity());
-
-  function changeRole(role: Role) {
-    const next = { ...identity, role };
-    setIdentity(next);
-    setLocalIdentity(next);
-    onRefresh();
-  }
-
   return (
     <header className="border-b border-slate-200 bg-ink text-white">
       <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-4 px-6 py-3">
@@ -315,28 +353,7 @@ function Header({
                 : `audit chain broken at event ${summary.chain.broken_at}`}
             </p>
           )}
-          <label className="flex items-center gap-2 text-[11px] text-slate-300">
-            role
-            <select
-              value={identity.role}
-              onChange={(e) => changeRole(e.target.value as Role)}
-              className="rounded bg-slate-700 px-2 py-1 text-white"
-            >
-              <option value="analyst">analyst</option>
-              <option value="reviewer">reviewer</option>
-              <option value="admin">admin</option>
-            </select>
-          </label>
-          <input
-            value={identity.name}
-            onChange={(e) => {
-              const next = { ...identity, name: e.target.value };
-              setIdentity(next);
-              setLocalIdentity(next);
-            }}
-            className="w-36 rounded bg-slate-700 px-2 py-1 text-[11px] text-white"
-            aria-label="Your name, recorded on every decision"
-          />
+          <Person className="text-slate-300" />
         </div>
       </div>
     </header>

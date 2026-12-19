@@ -38,9 +38,15 @@ def next_version(db: Session, run_id: str, kind: str) -> int:
     return (current or 0) + 1
 
 
-def target(run_id: str, kind: str, version: int) -> Path:
+def file_name(kind: str, version: int, status: str = "draft") -> str:
+    """A draft says so in its name, so it cannot be mistaken in a folder."""
     stem, ext = KINDS[kind]
-    return output_dir(run_id) / f"{stem}_v{version}{ext}"
+    mark = "FINAL" if status == "approved" else "DRAFT"
+    return f"{stem}_v{version}_{mark}{ext}"
+
+
+def target(run_id: str, kind: str, version: int, status: str = "draft") -> Path:
+    return output_dir(run_id) / file_name(kind, version, status)
 
 
 def sha256_file(path: str | Path) -> str:

@@ -9,24 +9,28 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import FastAPI, Request, status
+from fastapi import Depends, FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 import backend.models  # noqa: F401  - registers the tables
 from backend.config import settings
-from backend.db import Base, engine
+from backend.db import engine
+from backend.migrate import upgrade
 from backend.routers import (
     analysis,
     audit_router,
+    auth_router,
     documents,
     extraction,
+    insight,
     outputs,
     review,
     runs,
 )
+from backend.routers.deps import caller
 from backend.services.extractor.field_catalogue import load_catalogue
-from backend.services.extractor.gemini import GeminiExtractor
+from backend.services.extractor.providers import get_extractor
 from backend.services.policy.engine import load_policy
 
 log = logging.getLogger("prospect")
@@ -65,14 +69,17 @@ app.add_middleware(
     expose_headers=["X-Prospect-Page-Index", "X-Prospect-Page-Printed"],
 )
 
-for module in (runs, documents, extraction, review, analysis, outputs,
-               audit_router):
-    app.include_router(module.router)
+# Signing in is the only call a stranger may make. Every other router asks for
+# a session before any of its own code runs.
+app.include_router(auth_router.router)
+for module in (runs, documents, extraction, review, analysis, insight,
+               outputs, audit_router):
+    app.include_router(module.router, dependencies=[Depends(caller)])
 
 
 @app.on_event("startup")
 def startup() -> None:
-    Base.metadata.create_all(bind=engine)
+    upgrade(engine)
     policy, catalogue = load_policy(), load_catalogue()
     log.info("policy %s (%s), catalogue %s (%s), %d fields",
              policy.version, policy.hash, catalogue.version, catalogue.digest,
@@ -90,7 +97,7 @@ def value_error(request: Request, exc: ValueError) -> JSONResponse:
 def health() -> dict:
     """What is configured, and what is not. Useful before a demo."""
     policy, catalogue = load_policy(), load_catalogue()
-    model = GeminiExtractor()
+    model = get_extractor()
     return {
         "status": "ok",
         "policy": {"version": policy.version, "hash": policy.hash,
@@ -99,7 +106,7 @@ def health() -> dict:
                       "fields": len(catalogue),
                       "critical": sum(1 for f in catalogue if f.is_critical)},
         "model": {"name": model.model, "configured": model.available,
-                  "note": ("set GEMINI_API_KEY to read new fields out of a "
+                  "note": ("set GROQ_API_KEY or GEMINI_API_KEY to read new fields out of a "
                            "document; every other screen works without it"
                            if not model.available else "")},
         "database": settings.database_url.split("://", 1)[0],

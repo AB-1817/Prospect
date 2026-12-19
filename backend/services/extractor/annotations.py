@@ -228,6 +228,8 @@ class AnnotationSource:
     by surviving the same checks.
     """
 
+    #: A file on this machine. Nothing is sent anywhere.
+    remote = False
     #: A fixed source read twice returns the same answer. Asking it twice
     #: would turn one reading into two that agree, which is a fiction.
     supports_second_pass = False

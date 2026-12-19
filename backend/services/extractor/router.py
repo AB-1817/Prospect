@@ -8,7 +8,7 @@ send only the best handful. The model still sees a small, targeted window.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from backend.services.extractor.field_catalogue import FieldSpec
 from backend.services.parser.pdf_parser import ParsedDocument, normalise_text
@@ -46,6 +46,7 @@ _PERIOD_TERMS = {
     "FY2026": ["march 31 2026", "fiscal 2026", "fy 2026", "year ended march 31 2026"],
     "FY2025": ["march 31 2025", "fiscal 2025", "fy 2025", "year ended march 31 2025"],
     "FY2024": ["march 31 2024", "fiscal 2024", "fy 2024", "year ended march 31 2024"],
+    "Q2FY2027": ["september 30 2026", "quarter ended", "30.09.2026"],
     "Q1FY2027": ["june 30 2026", "three month period ended june 30 2026", "three months ended june 30 2026"],
 }
 
@@ -55,6 +56,8 @@ class Route:
     pages: list[int]
     sections_used: list[str]
     scored: bool
+    #: The same pages, most promising first.
+    ranked: list[int] = field(default_factory=list)
 
 
 def _terms(spec: FieldSpec) -> list[str]:
@@ -114,8 +117,21 @@ def route_field(
     if not candidates:
         candidates = list(range(1, min(40, doc.page_count) + 1))
 
+    terms = _terms(spec)
+    period_terms = _PERIOD_TERMS.get(spec.period or "", [])
+    locate = [normalise_text(x) for x in spec.locate]
+
+    def rank(pages: list[int]) -> list[tuple[float, int]]:
+        out: list[tuple[float, int]] = []
+        for p in pages:
+            if p not in cache:
+                cache[p] = normalise_text(doc.page(p).text)
+            out.append((_score_page(cache[p], terms, period_terms, locate), p))
+        return sorted(out, key=lambda t: (-t[0], t[1]))
+
     if len(candidates) <= MAX_PAGES:
-        return Route(candidates, used, scored=False)
+        return Route(candidates, used, scored=False,
+                     ranked=[p for _, p in rank(candidates)])
 
     # A document short enough to read whole is read whole. Scoring exists to
     # avoid sending a 554-page prospectus; applied to a seven-page allocation
@@ -124,21 +140,11 @@ def route_field(
     # narrow.
     if candidates == list(range(1, doc.page_count + 1)) \
             and doc.page_count <= WHOLE_DOCUMENT_PAGES:
-        return Route(candidates, used or ["whole document"], scored=False)
+        return Route(candidates, used or ["whole document"], scored=False,
+                     ranked=[p for _, p in rank(candidates)])
 
-    terms = _terms(spec)
-    period_terms = _PERIOD_TERMS.get(spec.period or "", [])
-    locate = [normalise_text(x) for x in spec.locate]
-    scan = candidates[:MAX_SCAN]
-
-    scored: list[tuple[float, int]] = []
-    for p in scan:
-        if p not in cache:
-            cache[p] = normalise_text(doc.page(p).text)
-        scored.append((_score_page(cache[p], terms, period_terms, locate), p))
-
-    scored.sort(key=lambda t: (-t[0], t[1]))
+    scored = rank(candidates[:MAX_SCAN])
     best = [p for s, p in scored[:MAX_PAGES] if s > 0]
     if not best:
         best = candidates[:MAX_PAGES]
-    return Route(sorted(best), used, scored=True)
+    return Route(sorted(best), used, scored=True, ranked=best)

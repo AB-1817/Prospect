@@ -8,8 +8,9 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { api, downloadUrl, getIdentity } from "../lib/api";
-import type { OutputRow, ReleaseResult, RunSummary } from "../lib/types";
+import { api, saveFile } from "../lib/api";
+import { useCanReview } from "../lib/session";
+import type { OutputRow, Readiness, ReleaseResult, RunSummary } from "../lib/types";
 import {
   Button,
   Card,
@@ -39,6 +40,9 @@ export function Outputs({
   const [result, setResult] = useState<ReleaseResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState<Readiness | null>(null);
+  const [note, setNote] = useState("");
+  const canReview = useCanReview();
 
   const load = useCallback(() => {
     api
@@ -48,6 +52,10 @@ export function Outputs({
     api
       .get<RunSummary>(`/api/runs/${runId}/summary`)
       .then(setSummary)
+      .catch(() => undefined);
+    api
+      .get<Readiness>(`/api/runs/${runId}/release-readiness`)
+      .then(setReady)
       .catch(() => undefined);
   }, [runId]);
 
@@ -73,36 +81,31 @@ export function Outputs({
     }
   }
 
+  async function approve() {
+    if (!ready?.draft) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setResult(
+        await api.post<ReleaseResult>(
+          `/api/runs/${runId}/releases/${ready.draft.id}/approve`,
+          { note: note.trim() },
+        ),
+      );
+      setNote("");
+      onChange();
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      load();
+      setBusy(false);
+    }
+  }
+
   function download(id: number) {
-    const identity = getIdentity();
-    fetch(downloadUrl(id), {
-      headers: {
-        "X-Prospect-Role": identity.role,
-        "X-Prospect-User": identity.name,
-      },
-    })
-      .then(async (response) => {
-        if (!response.ok) {
-          const detail = await response.json().catch(() => ({}));
-          throw new Error(
-            (detail as { detail?: string }).detail ?? "download refused",
-          );
-        }
-        const name =
-          response.headers
-            .get("content-disposition")
-            ?.match(/filename="?([^"]+)"?/)?.[1] ?? "output";
-        return response.blob().then((blob) => ({ blob, name }));
-      })
-      .then(({ blob, name }) => {
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement("a");
-        anchor.href = url;
-        anchor.download = name;
-        anchor.click();
-        URL.revokeObjectURL(url);
-      })
-      .catch((cause: Error) => setError(cause.message));
+    saveFile(`/api/outputs/${id}/download`, "output").catch((cause: Error) =>
+      setError(cause.message),
+    );
   }
 
   const latest = new Map<string, OutputRow>();
@@ -115,22 +118,12 @@ export function Outputs({
     <div className="space-y-4">
       {error && <ErrorNote error={error} />}
 
-      {summary && summary.blocking_exceptions > 0 && (
-        <div className="rounded border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-          <strong>{summary.blocking_exceptions}</strong> high-severity
-          exception{summary.blocking_exceptions === 1 ? " is" : "s are"} open.
-          Outputs can still be generated &mdash; and they will name every one of
-          them &mdash; but the note should not be circulated as final until each
-          is closed.
-        </div>
-      )}
-
       <Card
-        title="Generate a version"
+        title="Generate a draft"
         subtitle="The workbook is built first and its formulas are re-derived in Python. Nothing else is written unless they match exactly."
         right={
-          <Button variant="primary" onClick={generate} disabled={busy}>
-            {busy ? "Building…" : "Generate outputs"}
+          <Button variant="primary" onClick={generate} disabled={busy || !canReview}>
+            {busy ? "Building…" : "Generate draft"}
           </Button>
         }
       >
@@ -170,8 +163,67 @@ export function Outputs({
         )}
       </Card>
 
+      {ready && (
+        <Card
+          title="Final release"
+          subtitle={`Evidence ${ready.evidence_hash.slice(0, 12)}, policy ${ready.policy_version} (${ready.policy_hash})${
+            ready.decision_date ? `, as known on ${ready.decision_date}` : ""
+          }. If any of these change, the draft and its sign-offs stop counting.`}
+        >
+          {ready.blockers.length > 0 ? (
+            <>
+              <p className="px-4 pt-3 text-xs font-semibold text-refused">
+                Blocked: {ready.blockers.length} item
+                {ready.blockers.length === 1 ? "" : "s"} to close first
+              </p>
+              <ul className="divide-y divide-slate-100 pb-1 text-xs">
+                {ready.blockers.map((b) => (
+                  <li key={`${b.kind}-${b.key}`} className="px-4 py-2">
+                    <span className="font-medium text-ink">{b.title}</span>
+                    <span className="block text-[11px] text-slate-600">{b.detail}</span>
+                    <span className="block text-[11px] text-slate-500">
+                      {b.can_sign_off
+                        ? "A reviewer can sign this off on the Policy screen."
+                        : "This must be fixed; it cannot be signed off."}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="px-4 py-3 text-xs font-semibold text-calculated">
+              Draft v{ready.draft?.version} is ready for an approver.
+            </p>
+          )}
+          <div className="border-t border-slate-150 px-4 py-3 text-xs">
+            {ready.you_may_approve && ready.draft ? (
+              <div className="flex gap-2">
+                <input
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="What you read and why you approve it"
+                  className="flex-1 rounded border border-slate-300 px-2 py-1"
+                />
+                <Button
+                  variant="primary"
+                  onClick={approve}
+                  disabled={busy || !ready.ready || note.trim().length < 3}
+                >
+                  Approve draft v{ready.draft.version}
+                </Button>
+              </div>
+            ) : (
+              <p className="text-slate-600">
+                You cannot approve this release
+                {ready.why_not ? `: ${ready.why_not}` : ""}.
+              </p>
+            )}
+          </div>
+        </Card>
+      )}
+
       <Card
-        title="Released versions"
+        title="Every version"
         subtitle="Regenerating creates a new version. The earlier one stays on disk, because an audit that cannot see the previous draft cannot tell what changed."
       >
         {rows === null ? (
@@ -206,6 +258,13 @@ export function Outputs({
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">
                       {row.version}
+                      <span
+                        className={`ml-2 text-[10px] font-semibold ${
+                          row.status === "approved" ? "text-calculated" : "text-assumed"
+                        }`}
+                      >
+                        {row.status === "approved" ? "FINAL APPROVED" : "DRAFT"}
+                      </span>
                     </td>
                     <td className="px-4 py-2">
                       {row.kind !== "working" ? (

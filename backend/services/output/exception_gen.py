@@ -38,6 +38,7 @@ from backend.models.core import (
     DocumentType,
     Exception_,
     ExtractedField,
+    RunDocument,
     VerificationStatus,
 )
 from backend.services.engine.appraisal import Appraisal
@@ -54,6 +55,7 @@ from backend.services.output.excel_gen import (
     MUTED,
     STRONG,
     UNDERLINE,
+    status_line,
 )
 
 #: Severity, and the order a reader should meet them in.
@@ -95,6 +97,9 @@ GUIDANCE = {
     "stale_market_data":
         "The figure is a point-in-time snapshot. Confirm it is current as at "
         "the date of the note.",
+    "not_yet_public":
+        "The document was not public on the decision date, or its date is not "
+        "recorded. It was left out of the appraisal.",
     "low_confidence":
         "The model was unsure. The figure cleared the gate, so it is in the "
         "outputs, but it is worth a second look.",
@@ -155,6 +160,14 @@ def collect(db: Session, run_id: str, appraisal: Appraisal) -> ExceptionSet:
     """Every open question in one run, from all four sources."""
     rows: list[Row] = []
     catalogue = load_catalogue()
+    read = db.execute(
+        select(ExtractedField).where(
+            ExtractedField.run_id == run_id,
+            ExtractedField.status.in_([VerificationStatus.FAILED,
+                                       VerificationStatus.MISSING]))
+        .order_by(ExtractedField.field_key, ExtractedField.id.desc())
+    ).scalars().all()
+    itemised = {ef.field_key for ef in read}
 
     # 1. raised during extraction
     for exc in db.execute(
@@ -163,25 +176,36 @@ def collect(db: Session, run_id: str, appraisal: Appraisal) -> ExceptionSet:
         .order_by(Exception_.id)
     ).scalars().all():
         ref = exc.ref or {}
+        # Section 2 lists the same reading with its gate report, so the row
+        # recorded at extraction time would only repeat it.
+        key = exc.subject.split(":", 1)[0]
+        if key in itemised or key in appraisal.facts:
+            continue
         rows.append(Row(
             category=exc.category, severity=exc.severity, subject=exc.subject,
             detail=exc.detail, source=str(ref.get("document", "")),
             page=ref.get("page"), quote=str(ref.get("quote", ""))[:300]))
 
     # 2. readings the gate rejected, and fields it never found
-    for ef in db.execute(
-        select(ExtractedField).where(
-            ExtractedField.run_id == run_id,
-            ExtractedField.status.in_([VerificationStatus.FAILED,
-                                       VerificationStatus.MISSING]))
-        .order_by(ExtractedField.field_key)
-    ).scalars().all():
+    listed: set[tuple[str, str]] = set()
+    for ef in read:
         critical = ef.criticality == Criticality.CRITICAL
+        settled = ef.field_key in appraisal.facts
+        if ef.status == VerificationStatus.MISSING and settled:
+            continue                # stated elsewhere in the case, and verified
+        if (ef.field_key, ef.status.value) in listed:
+            continue                # an earlier attempt at the same reading
+        listed.add((ef.field_key, ef.status.value))
         if ef.status == VerificationStatus.FAILED:
             category, severity = "failed_verification", HIGH if critical else MEDIUM
             detail = (f"The model offered {ef.raw_value!r} citing page "
                       f"{ef.page}, and the gate rejected it: "
-                      f"{(ef.gate_report or {}).get('failed_check', 'see report')}.")
+                      f"{(ef.gate_report or {}).get('failed_check') or 'second reading'}"
+                      f" - {ef.missing_reason or 'see the gate report'}.")
+            if settled:
+                severity = LOW
+                detail += (" The value in use comes from another reading that "
+                           "passed.")
         else:
             category = "missing_critical" if critical else "missing_non_critical"
             severity = HIGH if critical else LOW
@@ -222,6 +246,17 @@ def collect(db: Session, run_id: str, appraisal: Appraisal) -> ExceptionSet:
                         subject=f"{spec.label if spec else key} ({key})",
                         detail=why, source="multiple sources"))
 
+    # and what the decision date kept out
+    for key, why in sorted(appraisal.not_yet_public.items()):
+        if key in itemised:
+            continue
+        spec = catalogue.by_key(key)
+        rows.append(Row(
+            category="not_yet_public",
+            severity=HIGH if spec and spec.is_critical else LOW,
+            subject=f"{spec.label if spec else key} ({key})", detail=why,
+            source=f"decision date {appraisal.as_of}"))
+
     # 4. calculations a guard refused
     for metric in sorted(appraisal.blocked_metrics, key=lambda m: m.key):
         rows.append(Row(
@@ -249,9 +284,12 @@ def collect(db: Session, run_id: str, appraisal: Appraisal) -> ExceptionSet:
     # the investment policy extract listed among the sources and reasonably
     # assume something had been read from it.
     for doc in db.execute(
-        select(Document).where(Document.is_scanned.is_(True))
+        select(Document).join(RunDocument, RunDocument.document_id == Document.id)
+        .where(RunDocument.run_id == run_id, Document.is_scanned.is_(True))
         .order_by(Document.doc_id)
     ).scalars().all():
+        if ocr.has_words(doc.checksum_sha256):
+            continue                # recognised locally, and read like any other
         rows.append(Row(
             category="unread_document",
             severity=HIGH if doc.doc_type in _MATERIAL_TYPES else MEDIUM,
@@ -267,13 +305,13 @@ def collect(db: Session, run_id: str, appraisal: Appraisal) -> ExceptionSet:
 # ------------------------------------------------------------------ render
 
 def generate(exceptions: ExceptionSet, appraisal: Appraisal, path: str | Path,
-             *, version: int = 1) -> Path:
+             *, version: int = 1, stamp: dict | None = None) -> Path:
     wb = Workbook()
     ws = wb.active
     ws.title = "Exceptions"
 
     ws["A1"] = (f"Exception report — {appraisal.issuer or 'Issuer'} "
-                f"(version {version})")
+                f"(version {version})   [{status_line(stamp)}]")
     ws["A1"].font = H1
     for c in range(1, 9):
         ws.cell(row=1, column=c).fill = FILL_H1

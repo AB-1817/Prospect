@@ -1,0 +1,47 @@
+# Limits on what the bank may put into the capital market.
+#
+# Two lists, never merged. The regulator's limits are the same for every bank.
+# The bank's own limits are its choice, usually tighter, and configurable.
+
+regulatory:
+  source: >-
+    RBI capital market exposure directions for commercial banks, effective
+    1 April 2026. Percentages were taken from published summaries of the
+    directions and must be confirmed against the RBI text before real use.
+  confirmed_against_primary_text: false
+  limits:
+    - id: rbi_aggregate_solo
+      name: Aggregate capital market exposure, bank alone
+      pct: 40
+      base: tier1_solo_cr
+      used: aggregate_cme_solo_cr
+    - id: rbi_aggregate_consolidated
+      name: Aggregate capital market exposure, consolidated
+      pct: 40
+      base: tier1_consolidated_cr
+      used: aggregate_cme_consolidated_cr
+    - id: rbi_direct_solo
+      name: Direct capital market exposure, bank alone
+      pct: 20
+      base: tier1_solo_cr
+      used: direct_cme_solo_cr
+
+internal:
+  source: >-
+    The bank's own limits. The two investee limits come from the UC2 problem
+    statement. The aggregate limit is an example and is SIMULATED.
+  limits:
+    - id: internal_aggregate
+      name: Internal ceiling on aggregate capital market exposure
+      pct: 12
+      base: tier1_solo_cr
+      used: aggregate_cme_solo_cr
+      simulated: true
+    - id: internal_group
+      name: Allotment to one industry or group
+      amount_cr: 50
+      used: group_exposure_cr
+    - id: internal_holding
+      name: Holding below 1 per cent of post-issue capital
+      pct_of_post_issue_shares: 1
+      strict: true

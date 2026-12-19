@@ -19,6 +19,8 @@ services:
     plan: free
     region: singapore
     buildCommand: pip install -r requirements.txt
+    # No account exists on a new deployment until one is created:
+    #   python -m backend.users add <name> "<display name>" approver
     startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     disk:
@@ -27,7 +29,7 @@ services:
       sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
-        value: "3.10.11"
+        value: "3.12.2"
       - key: PYTHONPATH
         value: .
       # Paste the Supabase "Connection pooling -> URI" string. The pooler,
@@ -35,14 +37,14 @@ services:
       # connection exhaust Supabase's connection limit under any reload.
       - key: DATABASE_URL
         sync: false
-      # From https://aistudio.google.com/apikey. Set in the dashboard, never
-      # in this file: the file is committed and the key is a credential.
-      - key: GEMINI_API_KEY
+      # From https://console.groq.com/keys. Set in the dashboard, never in
+      # this file: the file is committed and a key is a credential.
+      - key: GROQ_API_KEY
         sync: false
-      - key: GEMINI_MODEL
-        value: gemini-2.0-flash
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: GROQ_SECOND_MODEL
+        value: qwen/qwen3-32b
       # The deployed frontend's origin, so the browser app can call this API.
       - key: CORS_ORIGINS_RAW
-        sync: false
-      - key: DEFAULT_REVIEWER
         sync: false

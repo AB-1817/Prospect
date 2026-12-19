@@ -16,6 +16,7 @@ from dataclasses import asdict, dataclass, field
 from decimal import Decimal, InvalidOperation
 
 from backend.services.engine.units import UnitMismatch, normalise, plausible
+from backend.services.extractor import cellproof
 from backend.services.extractor.contract import Extraction
 from backend.services.extractor.field_catalogue import FieldSpec
 from backend.services.parser.locator import Match, locate_quote, number_present
@@ -49,6 +50,10 @@ class GateResult:
     ambiguous_row: bool = False
     candidate_numbers: list[str] = field(default_factory=list)
     advisories: list[str] = field(default_factory=list)
+    #: Row, column, period and basis of the cell, as the page states them.
+    cell: dict | None = None
+    #: The model that read the field again and agreed, when one did.
+    second_reader: str | None = None
 
     @property
     def failed_check(self) -> str | None:
@@ -76,6 +81,8 @@ class GateResult:
             "ambiguous_row": self.ambiguous_row,
             "candidate_numbers": self.candidate_numbers,
             "advisories": self.advisories,
+            "cell": self.cell,
+            "second_reader": self.second_reader,
         }
 
 
@@ -143,16 +150,10 @@ def verify(
         res.checks.append(Check("number_in_quote", True,
                                 f"{extraction.value} appears in the quoted text"))
 
-        # a restated-financials row carries one column per period, so the
-        # number being present does not prove it was read from the right one
-        others = _other_numbers(match.matched_text, extraction.value)
-        if match.method == "row" and others:
-            res.ambiguous_row = True
-            res.candidate_numbers = others
-            res.advisories.append(
-                f"the row also carries {', '.join(others[:5])}; the quote proves "
-                f"the figure is in this row but not which period column it sits "
-                f"in - confirm against the page before relying on it")
+        bad = _wrong_end_of_range(spec, match.matched_text, extraction.value)
+        if bad:
+            res.checks.append(Check("range_end", False, bad))
+            return res
 
         # 6. the unit agrees with the page
         ok, why = plausible(extraction.unit, page.text)
@@ -171,7 +172,7 @@ def verify(
         res.unit_note = q.note()
         res.checks.append(Check("unit_known", True, q.note()))
 
-        # 8. the period is the one asked for
+        # 8. the reader claims the period that was asked for
         if spec.period and extraction.period and \
                 _period_key(extraction.period) != _period_key(spec.period):
             res.checks.append(Check(
@@ -180,8 +181,100 @@ def verify(
             return res
         res.checks.append(Check("period_matches", True, extraction.period or "no period required"))
 
+        # 9. the cell is the one asked for. A restated row carries one figure
+        #    per period, so neither the right page nor the right row is
+        #    evidence that the right year was read. The page's own headings
+        #    have to say so, whatever the reader claimed.
+        if spec.period:
+            proof = cellproof.prove(page, spec, extraction.value, match)
+            res.cell = proof.to_dict()
+            if not proof.ok:
+                res.ambiguous_row = proof.status == "unproven"
+                res.candidate_numbers = _other_numbers(
+                    match.matched_text, extraction.value)
+                res.canonical_value = res.canonical_unit = None
+                res.checks.append(Check(proof.failed or "cell_unproven", False,
+                                        proof.reason))
+                return res
+            res.bbox = proof.cell_bbox or res.bbox
+            res.checks.append(Check("cell_proven", True, proof.reason))
+            ok, why = _unit_at_cell(extraction.unit, proof.unit)
+            if not ok:
+                res.canonical_value = res.canonical_unit = None
+                res.checks.append(Check("cell_unit", False, why))
+                return res
+        elif spec.row_terms or spec.row_excludes:
+            why = cellproof.misnamed(page, spec, _clean_number(extraction.value),
+                                     match)
+            if why:
+                res.canonical_value = res.canonical_unit = None
+                res.checks.append(Check("cell_row", False, why))
+                return res
+            res.checks.append(Check("cell_row", True,
+                                    f"the page names it as {spec.label}"))
+
+    else:
+        # A text answer has to come from its quotation too. Word order may
+        # differ ("15 October" for "October 15"); the words may not.
+        absent = _words_not_in(extraction.value, match.matched_text, page.text)
+        if absent:
+            res.checks.append(Check(
+                "text_in_quote", False,
+                f"{', '.join(sorted(absent))} does not appear in the quoted text"))
+            return res
+        res.checks.append(Check("text_in_quote", True,
+                                "every word of the value is in the quoted text"))
+
     res.passed = all(c.passed for c in res.checks)
     return res
+
+
+def _words_not_in(value: str, quote: str, page: str) -> set[str]:
+    """Words of the value the quotation lacks, and grades the page does not print.
+
+    The matcher folds punctuation away, so BBB, BBB+ and BBB- look alike to
+    it. A grade is therefore looked up on the page exactly as printed.
+    """
+    import re
+
+    def words(text: str) -> set[str]:
+        text = re.sub(r"(?<=\d)(st|nd|rd|th)\b", "", text.lower())
+        return set(re.findall(r"[a-z]+|\d+", text))
+
+    filler = {"and", "the", "of", "on", "a", "an", "is", "by", "to", "in"}
+    grades = re.findall(r"(?<![A-Za-z])([A-D]{1,3}[+-]?)(?![A-Za-z0-9+-])", value)
+    misprinted = {g for g in grades if not re.search(
+        rf"(?<![A-Za-z]){re.escape(g)}(?![A-Za-z0-9+-])", page)}
+    return (words(value) - words(quote) - filler) | misprinted
+
+
+def _unit_at_cell(declared: str | None, stated: str | None) -> tuple[bool, str]:
+    """The scale printed above the table must be the one declared."""
+    from backend.services.engine.units import _scale
+
+    a, b = _scale(declared), _scale(stated)
+    if a is None or b is None or a == b:
+        return True, "no contradiction"
+    return False, (f"the table is stated in {stated} but the value is declared "
+                   f"{declared}")
+
+
+def _wrong_end_of_range(spec: FieldSpec, text: str, value: str | None) -> str | None:
+    """A band prints both ends in one line; each field owns one of them."""
+    import re
+
+    if not spec.range_end:
+        return None
+    m = re.search(r"(\d[\d,]*(?:\.\d+)?)\s*(?:to|-)\s*(?:rs\.?\s*|inr\s*)?"
+                  r"(\d[\d,]*(?:\.\d+)?)", text, re.I)
+    if not m:
+        return None
+    low, high = (Decimal(_clean_number(g)) for g in m.groups())
+    want = low if spec.range_end == "low" else high
+    if Decimal(_clean_number(value)) == want:
+        return None
+    return (f"{value} is the {'upper' if spec.range_end == 'low' else 'lower'} "
+            f"end of the range; {spec.label} is {want}")
 
 
 def _other_numbers(text: str, reported: str | None) -> list[str]:
@@ -207,7 +300,9 @@ def _other_numbers(text: str, reported: str | None) -> list[str]:
 
 
 def _clean_number(value: str | None) -> str:
-    return (value or "").replace(",", "").replace("\u20b9", "").strip()
+    """Digits and sign only. Brackets mean a loss in every statement here."""
+    s = (value or "").replace(",", "").replace("\u20b9", "").strip()
+    return f"-{s[1:-1].strip()}" if s.startswith("(") and s.endswith(")") else s
 
 
 def _resolve_page(

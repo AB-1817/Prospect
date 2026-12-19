@@ -8,9 +8,9 @@ read from, without leaving the screen.
 
 from __future__ import annotations
 
-import io
 import shutil
 import tempfile
+from datetime import date
 from pathlib import Path
 
 from fastapi import (
@@ -23,15 +23,15 @@ from fastapi import (
     UploadFile,
     status,
 )
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.config import settings
 from backend.db import get_db
 from backend.models.core import Document, Run
 from backend.routers.deps import Caller, caller, get_document, get_run
-from backend.schemas.api import DocumentOut
-from backend.services import ingest
+from backend.schemas.api import DocumentOut, PublicationDateIn
+from backend.services import audit, ingest, rationale
+from backend.services.engine.appraisal import admissible
 from backend.services.parser.pdf_parser import build_page_labels, load
 
 router = APIRouter(prefix="/api", tags=["documents"])
@@ -40,8 +40,11 @@ router = APIRouter(prefix="/api", tags=["documents"])
 ZOOM = 2.0
 
 
-def _out(doc: Document, who: Caller) -> DocumentOut:
+def _out(doc: Document, who: Caller, as_of: str | None = None) -> DocumentOut:
+    ok, why = admissible(doc, as_of)
     return DocumentOut(
+        published_on=doc.published_on, published_basis=doc.published_basis,
+        admissible=ok, excluded_because=why,
         id=doc.id, doc_id=doc.doc_id, file_name=doc.file_name,
         doc_type=doc.doc_type.value, confidentiality=doc.confidentiality.value,
         checksum_sha256=doc.checksum_sha256, page_count=doc.page_count,
@@ -56,8 +59,36 @@ def _out(doc: Document, who: Caller) -> DocumentOut:
 @router.get("/runs/{run_id}/documents", response_model=list[DocumentOut])
 def list_documents(run: Run = Depends(get_run), db: Session = Depends(get_db),
                    who: Caller = Depends(caller)) -> list[DocumentOut]:
-    docs = db.execute(select(Document).order_by(Document.id)).scalars().all()
-    return [_out(d, who) for d in docs]
+    return [_out(d, who, run.decision_date)
+            for d in ingest.documents_of(db, run.run_id)]
+
+
+@router.put("/runs/{run_id}/documents/{document_id}/publication-date",
+            response_model=DocumentOut)
+def set_publication_date(body: PublicationDateIn,
+                         doc: Document = Depends(get_document),
+                         run: Run = Depends(get_run),
+                         db: Session = Depends(get_db),
+                         who: Caller = Depends(caller)) -> DocumentOut:
+    """Record when the public could first read a document that does not say."""
+    who.require_at_least("reviewer", "recording a publication date")
+    if not ingest.belongs(db, run.run_id, doc.id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND,
+                            "that document is not part of this case")
+    reason = rationale.require(body.rationale)
+    try:
+        day = date.fromisoformat(body.published_on).isoformat()
+    except ValueError:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            f"{body.published_on} is not a calendar date") from None
+    before, doc.published_on = doc.published_on, day
+    doc.published_basis = f"recorded by {who.name}: {reason}"[:256]
+    audit.record(db, run.run_id, "document.publication_date_set",
+                 actor=who.name, actor_kind="human", subject=doc.doc_id,
+                 before=before, after=day, reason=reason,
+                 payload={"user_id": who.id}, commit=False)
+    db.commit()
+    return _out(doc, who, run.decision_date)
 
 
 @router.post("/runs/{run_id}/documents", response_model=list[DocumentOut],

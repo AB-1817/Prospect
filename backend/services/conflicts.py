@@ -15,6 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 
+from backend.services import semantics
 from backend.models import SOURCE_RANK, DocumentType
 
 #: Exact by default.
@@ -46,6 +47,10 @@ class Candidate:
     doc_name: str
     page: int | None
     quote: str = ""
+    period: str | None = None
+    basis: str | None = None
+    published_on: str | None = None
+    document_id: int | None = None
 
     @property
     def rank(self) -> int:
@@ -59,6 +64,8 @@ class Candidate:
             "unit": self.unit, "doc_type": self.doc_type.value,
             "doc_name": self.doc_name, "page": self.page,
             "quote": self.quote[:300], "rank": self.rank,
+            "period": self.period, "basis": self.basis,
+            "published_on": self.published_on, "document_id": self.document_id,
         }
 
 
@@ -94,7 +101,8 @@ def _comparable(c: Candidate) -> Decimal | None:
 
 
 def disagree(a: Candidate, b: Candidate,
-             tolerance: Decimal = DEFAULT_TOLERANCE) -> tuple[bool, Decimal | None]:
+             tolerance: Decimal = DEFAULT_TOLERANCE,
+             definitions: list | None = None) -> tuple[bool, Decimal | None]:
     """Do two candidates genuinely differ?"""
     x, y = _comparable(a), _comparable(b)
     if x is None or y is None:
@@ -109,6 +117,11 @@ def disagree(a: Candidate, b: Candidate,
     gap = gap_abs / base if base else Decimal(0)
     if tolerance > 0 and gap <= tolerance:
         return False, gap * Decimal(100)
+    verdict = semantics.compare(
+        x, y, period_a=a.period, period_b=b.period, basis_a=a.basis,
+        basis_b=b.basis, definitions=definitions)
+    if not verdict.conflicts:
+        return False, gap * Decimal(100)
     return True, gap * Decimal(100)
 
 
@@ -117,6 +130,7 @@ def detect(
     label: str,
     candidates: list[Candidate],
     tolerance: Decimal = DEFAULT_TOLERANCE,
+    definitions: list | None = None,
 ) -> ConflictFound | None:
     """Raise a conflict if any two candidates for one field disagree."""
     real = [c for c in candidates if c.value not in (None, "")]
@@ -127,7 +141,7 @@ def detect(
     found = False
     for i, a in enumerate(real):
         for b in real[i + 1:]:
-            differs, gap = disagree(a, b, tolerance)
+            differs, gap = disagree(a, b, tolerance, definitions)
             if differs:
                 found = True
                 if gap is not None and (worst is None or gap > worst):
@@ -174,14 +188,22 @@ def hierarchy() -> list[tuple[int, str]]:
 def scan(db, run_id: str, tolerance: Decimal = DEFAULT_TOLERANCE) -> list:
     """Compare every verified reading of each field across documents.
 
-    Conflicts already recorded are left alone, resolved or not. Re-running the
-    scan after an extraction pass adds what is new; it never quietly closes
-    what a reviewer has not looked at.
+    A settled question is reopened when a reading arrives that its reviewer
+    had not seen and that disagrees with what they chose. The earlier decision
+    is superseded, not erased, and the field is withheld again until someone
+    decides on the full evidence.
     """
     from sqlalchemy import select
 
-    from backend.models.core import Conflict, Document, ExtractedField, VerificationStatus
+    from backend.models.core import (
+        Conflict,
+        Document,
+        ExtractedField,
+        FieldDecision,
+        VerificationStatus,
+    )
     from backend.services.audit import record
+    from backend.services.engine.appraisal import collect_facts
 
     rows = db.execute(
         select(ExtractedField, Document)
@@ -191,54 +213,140 @@ def scan(db, run_id: str, tolerance: Decimal = DEFAULT_TOLERANCE) -> list:
         .order_by(ExtractedField.field_key, ExtractedField.id)
     ).all()
 
-    grouped: dict[str, list[Candidate]] = {}
+    grouped: dict[str, dict[int, Candidate]] = {}
     labels: dict[str, str] = {}
+    created: dict[int, object] = {}
     for ef, doc in rows:
         if doc is None:
             continue
         labels.setdefault(ef.field_key, ef.label)
-        grouped.setdefault(ef.field_key, []).append(Candidate(
+        created[ef.id] = ef.created_at
+        # One reading per document; two passes over the same document are a
+        # second-pass agreement check, not a disagreement between sources.
+        grouped.setdefault(ef.field_key, {}).setdefault(doc.id, Candidate(
             field_id=ef.id, field_key=ef.field_key,
             value=ef.raw_value or "",
             canonical_value=(Decimal(ef.canonical_text)
                              if ef.canonical_text else None),
             unit=ef.canonical_unit or ef.unit, doc_type=doc.doc_type,
             doc_name=doc.file_name, page=ef.page, quote=ef.quote or "",
+            period=ef.period,
+            basis=((ef.gate_report or {}).get("cell") or {}).get("basis"),
+            published_on=doc.published_on, document_id=doc.id,
         ))
 
-    known = {
-        c.field_key for c in db.execute(
-            select(Conflict).where(Conflict.run_id == run_id)
-        ).scalars().all()
-    }
+    facts, _ = collect_facts(db, run_id)
+    known = {c.field_key: c for c in db.execute(
+        select(Conflict).where(Conflict.run_id == run_id)).scalars().all()}
+    decisions = {d.field_key: d for d in db.execute(
+        select(FieldDecision).where(FieldDecision.run_id == run_id,
+                                    FieldDecision.superseded.is_(False))
+    ).scalars().all()}
 
     opened = []
-    for field_key, candidates in grouped.items():
-        if field_key in known:
+    for field_key, by_doc in grouped.items():
+        candidates = list(by_doc.values())
+        defs = semantics.definitions_for(field_key, facts)
+        found = detect(field_key, labels[field_key], candidates, tolerance, defs)
+        row, decision = known.get(field_key), decisions.get(field_key)
+
+        if row is None and decision is None:
+            if found is not None:
+                opened.append(_open(db, run_id, found, found.candidates))
             continue
-        # One reading per document; two passes over the same document are a
-        # second-pass agreement check, not a disagreement between sources.
-        by_doc: dict[str, Candidate] = {}
-        for candidate in candidates:
-            by_doc.setdefault(candidate.doc_name, candidate)
-        found = detect(field_key, labels[field_key], list(by_doc.values()),
-                       tolerance)
-        if found is None:
+
+        # What has arrived that the person who decided could not have seen?
+        if row is not None:
+            seen = {c.get("field_id") for c in row.candidates or []}
+            fresh = [c for c in candidates if c.field_id not in seen]
+        else:
+            fresh = [c for c in candidates
+                     if created[c.field_id] >= decision.decided_at]
+        if not fresh:
             continue
-        row = Conflict(
-            run_id=run_id, field_key=field_key, label=found.label,
-            candidates=[c.to_dict() for c in found.candidates],
-            suggested_field_id=found.suggested_field_id,
-            gap_pct=float(found.gap_pct) if found.gap_pct is not None else None,
-            resolved=False,
-        )
-        db.add(row)
-        db.flush()
-        record(db, run_id, "conflict.raised", subject=field_key,
-               reason=found.suggested_reason,
-               payload={"candidates": row.candidates,
-                        "gap_pct": row.gap_pct}, commit=False)
+
+        if row is not None and not row.resolved:
+            if found is not None:
+                _refresh(row, found, found.candidates)
+                record(db, run_id, "conflict.extended", subject=field_key,
+                       payload={"added": [c.to_dict() for c in fresh]},
+                       commit=False)
+            continue
+
+        settled = _settled(db, decision, candidates)
+        against = [c for c in fresh if settled is None
+                   or disagree(settled, c, tolerance, defs)[0]]
+        if not against:
+            if row is not None:
+                row.candidates = [c.to_dict() for c in candidates]
+            continue
+
+        every = list(candidates)
+        if settled is not None and settled.field_id is None:
+            every.insert(0, settled)
+        if decision is not None:
+            decision.superseded = True
+        if row is None:
+            best = min(candidates, key=lambda c: (c.rank, c.field_id or 0))
+            found = found or ConflictFound(
+                field_key, labels[field_key], every, None, best.field_id,
+                "a later document disagrees with a correction a reviewer recorded")
+            opened.append(_open(db, run_id, found, every))
+            continue
+        row.resolved = False
+        row.reopened = (row.reopened or 0) + 1
+        _refresh(row, found, every)
+        record(db, run_id, "conflict.reopened", subject=field_key,
+               reason=(f"{against[0].doc_name} gives {against[0].value}, which "
+                       f"disagrees with the earlier decision"),
+               payload={"superseded_decision": decision.id if decision else None,
+                        "against": [c.to_dict() for c in against]}, commit=False)
         opened.append(row)
 
     db.commit()
     return opened
+
+
+def _refresh(row, found: ConflictFound | None, candidates: list[Candidate]) -> None:
+    row.candidates = [c.to_dict() for c in candidates]
+    if found is not None:
+        row.suggested_field_id = found.suggested_field_id
+        row.gap_pct = float(found.gap_pct) if found.gap_pct is not None else None
+
+
+def _open(db, run_id: str, found: ConflictFound, candidates: list[Candidate]):
+    from backend.models.core import Conflict
+    from backend.services.audit import record
+
+    row = Conflict(run_id=run_id, field_key=found.field_key, label=found.label,
+                   resolved=False, candidates=[])
+    _refresh(row, found, candidates)
+    db.add(row)
+    db.flush()
+    record(db, run_id, "conflict.raised", subject=found.field_key,
+           reason=found.suggested_reason,
+           payload={"candidates": row.candidates, "gap_pct": row.gap_pct},
+           commit=False)
+    return row
+
+
+def _settled(db, decision, candidates: list[Candidate]) -> Candidate | None:
+    """The value a live decision stands for, in the shape of a candidate."""
+    from backend.models.core import Document
+
+    if decision is None:
+        return None
+    if decision.chosen_field_id is not None:
+        return next((c for c in candidates
+                     if c.field_id == decision.chosen_field_id), None)
+    doc = (db.get(Document, decision.evidence_document_id)
+           if decision.evidence_document_id else None)
+    text = decision.canonical_text
+    return Candidate(
+        field_id=None, field_key=decision.field_key,
+        value=decision.override_value or "",
+        canonical_value=Decimal(text) if text else None,
+        unit=decision.override_unit,
+        doc_type=doc.doc_type if doc else DocumentType.PREVIOUS_NOTE,
+        doc_name=f"decision by {decision.reviewer}", page=decision.evidence_page,
+        quote=decision.evidence_quote or "", document_id=doc.id if doc else None)

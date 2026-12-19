@@ -45,7 +45,11 @@ from backend.models.core import (
 )
 from backend.services.audit import verify_chain
 from backend.services.engine.appraisal import Appraisal
-from backend.services.extractor.annotations import GoldSet, score as score_gold
+from backend.services.extractor.annotations import (
+    ANNOTATOR,
+    GoldSet,
+    score as score_gold,
+)
 from backend.services.extractor.field_catalogue import load_catalogue
 from backend.services.output import exception_gen, word_gen
 from backend.services.policy import engine as policy_engine
@@ -138,6 +142,13 @@ def _pct(num: int, den: int) -> Decimal | None:
 
 # ---------------------------------------------------------------- measures
 
+def _seeded(db: Session, run_id: str) -> bool:
+    """Did any reading in this case come from the answer key itself?"""
+    return db.execute(select(ExtractedField.id).where(
+        ExtractedField.run_id == run_id,
+        ExtractedField.model_name == ANNOTATOR).limit(1)).first() is not None
+
+
 def _extraction(db: Session, run_id: str, gold: GoldSet | None) -> Measure:
     card = score_gold(db, run_id, gold)
     right = len(card.of("agree")) + len(card.of("absent_both"))
@@ -150,10 +161,16 @@ def _extraction(db: Session, run_id: str, gold: GoldSet | None) -> Measure:
         caveats.append(
             f"{len(card.of('invented'))} field(s) were read where the "
             f"annotation records the document as not stating them.")
+    seeded = _seeded(db, run_id)
+    if seeded:
+        caveats.insert(0, (
+            "Not measured: this case was seeded from the same hand annotations "
+            "it would be scored against. Run python -m backend.evaluate --live "
+            "for the model's own accuracy."))
     return Measure(
         key="extraction_accuracy",
         title="Extraction accuracy",
-        value=_pct(right, card.judged),
+        value=None if seeded else _pct(right, card.judged),
         numerator=right, denominator=card.judged,
         method=("A verified reading is compared with the hand annotation of "
                 "the same field. Agreement counts, and so does correctly "

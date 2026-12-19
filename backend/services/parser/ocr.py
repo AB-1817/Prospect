@@ -316,6 +316,15 @@ def why_unread(path: str | Path, classification: Confidentiality) -> str:
 CACHE_VERSION = 1
 
 
+def has_words(checksum: str) -> bool:
+    """Has recognition already been run on this file?"""
+    try:
+        body = cached(checksum)
+    except OSError:
+        return False
+    return bool(body and body.get("pages"))
+
+
 def cache_dir() -> Path:
     from backend.config import settings
 

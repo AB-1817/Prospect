@@ -150,7 +150,7 @@ entries:
     document: "Tonbo imaging India limited RHP.pdf"
     value: "BSE Limited and National Stock Exchange of India Limited"
     page: 2
-    quote: "proposed to be listed on the Stock Exchanges, being BSE Limited"
+    quote: "proposed to be listed on the Stock Exchanges, being BSE Limited (“BSE”) and National Stock Exchange of India Limited"
     annotator: hand-annotation
     note: >-
       Under LISTING on the second page of the front matter. NSE is the
@@ -160,7 +160,7 @@ entries:
     document: "Tonbo imaging India limited RHP.pdf"
     value: "JM Financial Limited and IIFL Capital Services Limited"
     page: 2
-    quote: "BOOK RUNNING LEAD MANAGERS NAME AND LOGO OF THE BOOK RUNNING LEAD MANAGERS"
+    quote: "JM Financial Limited Prachee Dhuri Tel: +91 22 6630 3030 E-mail: tonbo.ipo@jmfl.com IIFL Capital Services Limited"
     annotator: hand-annotation
     note: >-
       The table that follows names JM Financial Limited and IIFL Capital
@@ -316,10 +316,9 @@ entries:
     note: >-
       From the reconciliation of net worth to net asset value per share, which
       is the prospectus's own statement of the figure and agrees with Total
-      Equity on the restated balance sheet. The sample output in the package
-      carries 610.84 crore, which is 6,108.40 million -- a figure that appears
-      nowhere in the prospectus. The difference is not rounding: it is about
-      ten percent of the company's net worth, and it moves price-to-book.
+      Equity on the restated balance sheet. The sample workbook in the
+      package (IPO Summary, G21) shows 610.84 crore, which the prospectus does
+      not state; the sample note agrees with the prospectus.
 
   - key: diluted_eps_fy26
     document: "Tonbo imaging India limited RHP.pdf"
@@ -352,8 +351,7 @@ entries:
     note: >-
       The net asset value row of the same reconciliation table: 96.57 per
       share as of March 31 2026, against 94.01 as of June 30 2026. The sample
-      output in the package carries 106.64, which the prospectus does not
-      state anywhere.
+      note in the package states the same 96.57.
 
   - key: ronw_fy26
     document: "Tonbo imaging India limited RHP.pdf"
@@ -397,36 +395,114 @@ entries:
 
   - key: ebitda_fy26
     document: "Tonbo imaging India limited RHP.pdf"
-    absent: true
+    value: "1,046.18"
+    unit: INR_MILLION
+    period: FY2026
+    page: 427
+    quote: "EBITDA 130.37 1,046.18 1,390.64 1,123.24"
+    annotator: hand-annotation
     note: >-
-      Not presented as a line. The restated statement of profit and loss runs
-      from total income to profit before tax without an EBITDA subtotal, so
-      any figure would be a calculation from the lines above it. The field is
-      left to the calculation engine, which blocks it while depreciation and
-      finance costs are unread.
+      Stated in the reconciliation of non-GAAP measures. An earlier version of this file recorded it as absent, which was wrong.
 
   - key: total_debt_fy26
     document: "Tonbo imaging India limited RHP.pdf"
-    absent: true
+    value: "1,160.64"
+    unit: INR_MILLION
+    period: FY2026
+    page: 392
+    quote: "Total Borrowings 1,297.16 1,160.64 781.35 963.58"
+    annotator: hand-annotation
     note: >-
-      Borrowings are split across non-current and current lines on the
-      restated balance sheet and are not totalled there. A total is a sum of
-      read figures, not a reading.
+      Stated in the capital management note as at 31 March 2026. An earlier version recorded it as absent.
 
   - key: operating_cash_flow_fy26
     document: "Tonbo imaging India limited RHP.pdf"
-    absent: true
+    value: "-632.16"
+    unit: INR_MILLION
+    period: FY2026
+    page: 331
+    quote: "Net Cash from Operating Activities (A) (146.83) (632.16) (1,361.19) 783.33"
+    annotator: hand-annotation
     note: >-
-      Present in the restated cash flow statement but not annotated in this
-      pass. Recorded as a gap rather than left out, so the benchmark counts
-      it against coverage instead of ignoring it.
+      An outflow, in the year the company reported a profit of 508.80 million.
+
+  - key: operating_cash_flow_fy25
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "-1,361.19"
+    unit: INR_MILLION
+    period: FY2025
+    page: 331
+    quote: "Net Cash from Operating Activities (A) (146.83) (632.16) (1,361.19) 783.33"
+    annotator: hand-annotation
+    note: >-
+      An outflow.
 
   - key: contingent_liabilities_fy26
     document: "Tonbo imaging India limited RHP.pdf"
-    absent: true
+    value: "687.12"
+    unit: INR_MILLION
+    period: FY2026
+    page: 379
+    quote: "a) Bank Guarantees 789.34 687.12 468.60 426.77"
+    annotator: hand-annotation
     note: >-
-      Disclosed in the notes to the restated statements, not annotated in
-      this pass. Recorded as a gap for the same reason.
+      Note 40. Bank guarantees are the only contingent liability quantified in the table; commitments are listed separately and are not included.
+
+  - key: top1_customer_pct_fy26
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "13.78"
+    unit: PERCENT
+    period: FY2026
+    page: 24
+    quote: "Largest 197.12 54.74 499.80 13.78 2,676.93 57.07 1,888.81 44.11"
+    annotator: hand-annotation
+    note: >-
+      Printed page 24, risk factors. The percentage column.
+
+  - key: top5_customer_pct_fy26
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "53.03"
+    unit: PERCENT
+    period: FY2026
+    page: 24
+    quote: "Top 5 331.47 92.06 1,923.17 53.03 4,051.01 86.36 3,090.90 72.19"
+    annotator: hand-annotation
+    note: >-
+      Printed page 24, risk factors. The percentage column.
+
+  - key: top10_customer_pct_fy26
+    document: "Tonbo imaging India limited RHP.pdf"
+    value: "77.83"
+    unit: PERCENT
+    period: FY2026
+    page: 24
+    quote: "Top 10 353.48 98.17 2,822.25 77.83 4,479.25 95.49 3,618.10 84.50"
+    annotator: hand-annotation
+    note: >-
+      Printed page 24, risk factors. The percentage column.
+
+  - key: revenue_q2fy27
+    document: "TONBO_Outcome_BM_05112026_NSE.pdf"
+    value: "18,329.40"
+    unit: INR_LAKH
+    period: Q2FY2027
+    page: 11
+    quote: "Revenue from Operations 18,329.40 3,600.78 888.37 21,930.18 7,756.06 36,264.83"
+    annotator: hand-annotation
+    note: >-
+      Filed with the exchanges on 5 November 2026, after the offer closed. It may never inform a decision taken before that date.
+
+  - key: pat_q2fy27
+    document: "TONBO_Outcome_BM_05112026_NSE.pdf"
+    value: "2,354.10"
+    unit: INR_LAKH
+    period: Q2FY2027
+    page: 11
+    quote: "2,354.10 (1,773.67) (961.78) 580.43 (418.64) 5,088.02"
+    annotator: hand-annotation
+    note: >-
+      Filed with the exchanges on 5 November 2026, after the offer closed. It may never inform a decision taken before that date.
+
 
   # ----------------------------------------------------------------- anchor
 
@@ -505,9 +581,9 @@ entries:
 
   - key: objects_of_offer
     document: "Tonbo imaging India limited RHP.pdf"
-    value: "The Company will not receive any proceeds from the Offer"
+    value: "Our Company will not receive any portion of the proceeds from the Offer"
     page: 84
-    quote: "Our Company will not receive any portion of the proceeds"
+    quote: "Our Company will not receive any portion of the proceeds from the Offer"
     annotator: hand-annotation
     note: >-
       There are no objects in the usual sense. The whole offer is a sale by

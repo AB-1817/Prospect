@@ -9,24 +9,15 @@ changed it, and who changed it, and why".
 
 from __future__ import annotations
 
-from decimal import Decimal, InvalidOperation
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.db import get_db
-from backend.models.core import (
-    CheckStatus,
-    ComplianceCheck,
-    Conflict,
-    ExtractedField,
-    FieldDecision,
-    Run,
-)
+from backend.models.core import Conflict, Document, FieldDecision, Run
 from backend.routers.deps import Caller, caller, get_run
-from backend.schemas.api import CheckNoteIn, ConflictOut, DecisionIn, DecisionOut
-from backend.services import audit
+from backend.schemas.api import ConflictOut, DecisionIn, DecisionOut, SignoffIn
+from backend.services import case, decisions, rationale, release_control
 from backend.services.conflicts import hierarchy
 
 router = APIRouter(prefix="/api/runs/{run_id}", tags=["review"])
@@ -37,16 +28,22 @@ def _conflict_out(c: Conflict) -> ConflictOut:
         id=c.id, field_key=c.field_key, label=c.label,
         candidates=c.candidates or [], suggested_field_id=c.suggested_field_id,
         gap_pct=c.gap_pct, resolved=c.resolved, decision_id=c.decision_id,
-        created_at=c.created_at,
+        reopened=c.reopened or 0, created_at=c.created_at,
         suggested_reason=("the highest-ranked source is suggested; nothing is "
                           "selected until a reviewer chooses"),
     )
 
 
-def _decision_out(d: FieldDecision) -> DecisionOut:
+def _decision_out(db: Session, d: FieldDecision) -> DecisionOut:
+    doc = (db.get(Document, d.evidence_document_id)
+           if d.evidence_document_id else None)
     return DecisionOut(
         id=d.id, field_key=d.field_key, chosen_field_id=d.chosen_field_id,
         override_value=d.override_value, override_unit=d.override_unit,
+        canonical_value=d.canonical_text, superseded=d.superseded,
+        evidence_document=doc.file_name if doc else None,
+        evidence_document_id=d.evidence_document_id,
+        evidence_page=d.evidence_page, evidence_quote=d.evidence_quote,
         rationale=d.rationale, reviewer=d.reviewer, decided_at=d.decided_at)
 
 
@@ -79,13 +76,7 @@ def resolve_conflict(conflict_id: int, body: DecisionIn,
             status.HTTP_409_CONFLICT,
             "this conflict is already resolved. Record a correction against "
             "the field instead, so the earlier decision stays visible.")
-
-    decision = _write_decision(db, run.run_id, conflict.field_key, body, who,
-                               action="conflict.resolved",
-                               subject=conflict.field_key)
-    conflict.resolved = True
-    conflict.decision_id = decision.id
-    db.commit()
+    _decide(db, run, conflict.field_key, body, who, conflict)
     return _conflict_out(conflict)
 
 
@@ -94,8 +85,8 @@ def list_decisions(run: Run = Depends(get_run),
                    db: Session = Depends(get_db)) -> list[DecisionOut]:
     rows = db.execute(
         select(FieldDecision).where(FieldDecision.run_id == run.run_id)
-        .order_by(FieldDecision.decided_at)).scalars().all()
-    return [_decision_out(d) for d in rows]
+        .order_by(FieldDecision.decided_at, FieldDecision.id)).scalars().all()
+    return [_decision_out(db, d) for d in rows]
 
 
 @router.post("/fields/{field_key}/decision", response_model=DecisionOut,
@@ -105,108 +96,46 @@ def correct_field(field_key: str, body: DecisionIn,
                   who: Caller = Depends(caller)) -> DecisionOut:
     """Correct a value, or pick between readings. Never overwrites either."""
     who.require_at_least("reviewer", "correcting a field")
-    decision = _write_decision(db, run.run_id, field_key, body, who,
-                               action="field.corrected", subject=field_key)
+    return _decision_out(db, _decide(db, run, field_key, body, who))
+
+
+def _decide(db: Session, run: Run, field_key: str, body: DecisionIn,
+            who: Caller, conflict: Conflict | None = None) -> FieldDecision:
+    ev = None
+    if body.evidence is not None:
+        doc = db.get(Document, body.evidence.document_id)
+        if doc is not None:
+            who.require_read(doc)
+        ev = decisions.Evidence(**body.evidence.model_dump())
+    try:
+        decision = decisions.decide(
+            db, run, field_key, user=who.user, reason=body.rationale,
+            chosen_field_id=body.chosen_field_id, value=body.override_value,
+            unit=body.override_unit, evidence=ev, conflict=conflict)
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
     db.commit()
-    return _decision_out(decision)
-
-
-def _write_decision(db: Session, run_id: str, field_key: str, body: DecisionIn,
-                    who: Caller, *, action: str, subject: str) -> FieldDecision:
-    if body.chosen_field_id is None and body.override_value is None:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "a decision must either choose one of the extracted readings or "
-            "supply a value of your own. Recording neither would leave the "
-            "field in the same state with a rationale attached to nothing.")
-
-    chosen = None
-    if body.chosen_field_id is not None:
-        chosen = db.get(ExtractedField, body.chosen_field_id)
-        if chosen is None or chosen.run_id != run_id:
-            raise HTTPException(status.HTTP_404_NOT_FOUND,
-                                "no such reading in this run")
-        if chosen.field_key != field_key:
-            raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_ENTITY,
-                f"reading {chosen.id} is for {chosen.field_key!r}, not "
-                f"{field_key!r}")
-
-    numeric: Decimal | None = None
-    if body.override_value is not None:
-        try:
-            numeric = Decimal(body.override_value.replace(",", "").strip())
-        except (InvalidOperation, AttributeError):
-            numeric = None            # a text field, such as the issuer's name
-        if numeric is not None and body.override_unit is None:
-            raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_ENTITY,
-                "a numeric correction must state its unit. A figure without "
-                "one cannot be placed on a scale, and guessing the scale is "
-                "how a crore becomes a million.")
-
-    # Supersede the field's previous decision rather than deleting it.
-    previous = db.execute(
-        select(FieldDecision).where(FieldDecision.run_id == run_id,
-                                    FieldDecision.field_key == field_key,
-                                    FieldDecision.superseded.is_(False))
-    ).scalars().all()
-    for row in previous:
-        row.superseded = True
-
-    reviewer = (body.reviewer or who.name).strip()
-    decision = FieldDecision(
-        run_id=run_id, field_key=field_key,
-        chosen_field_id=body.chosen_field_id,
-        override_value=body.override_value,
-        override_value_num=float(numeric) if numeric is not None else None,
-        override_unit=body.override_unit, rationale=body.rationale.strip(),
-        reviewer=reviewer,
-    )
-    db.add(decision)
-    db.flush()
-
-    before = None
-    if previous:
-        before = previous[-1].override_value or str(previous[-1].chosen_field_id)
-    audit.record(
-        db, run_id, action, actor=reviewer, actor_kind="human", subject=subject,
-        before=before,
-        after=(body.override_value
-               or (f"reading #{body.chosen_field_id}"
-                   if body.chosen_field_id else None)),
-        reason=body.rationale.strip(),
-        payload={"chosen_field_id": body.chosen_field_id,
-                 "override_unit": body.override_unit,
-                 "superseded": [p.id for p in previous]},
-        commit=False)
     return decision
 
 
-@router.post("/checks/{rule_id}/note")
-def sign_off_check(rule_id: str, body: CheckNoteIn,
-                   run: Run = Depends(get_run), db: Session = Depends(get_db),
-                   who: Caller = Depends(caller)) -> dict:
-    """A reviewer's note against a check that did not reach a pass."""
-    who.require_at_least("reviewer", "signing off a policy check")
-    reviewer = (body.reviewer or who.name).strip()
-
-    row = db.execute(
-        select(ComplianceCheck).where(ComplianceCheck.run_id == run.run_id,
-                                      ComplianceCheck.rule_id == rule_id)
-        .order_by(ComplianceCheck.id.desc())).scalars().first()
-    if row is None:
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND,
-            f"no stored result for {rule_id!r}. Policy results are computed "
-            f"from the current appraisal; run the compliance endpoint to "
-            f"store them before signing one off.")
-    row.reviewer_note = body.reviewer_note.strip()
-    audit.record(db, run.run_id, "policy.signed_off", actor=reviewer,
-                 actor_kind="human", subject=rule_id,
-                 after=row.status.value if isinstance(row.status, CheckStatus)
-                 else str(row.status),
-                 reason=body.reviewer_note.strip(), commit=False)
-    db.commit()
-    return {"rule_id": rule_id, "reviewer": reviewer,
-            "reviewer_note": row.reviewer_note}
+@router.post("/signoffs", status_code=status.HTTP_201_CREATED)
+def sign_off(body: SignoffIn, run: Run = Depends(get_run),
+             db: Session = Depends(get_db),
+             who: Caller = Depends(caller)) -> dict:
+    """Accept one open check or exception, against the evidence as it stands."""
+    who.require_at_least("reviewer", "signing off an open item")
+    try:
+        row = release_control.sign_off(
+            db, run, case.current(db, run), kind=body.kind,
+            item_key=body.item_key, user=who.user,
+            rationale=rationale.require(body.rationale))
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    return {"id": row.id, "kind": row.kind, "item_key": row.item_key,
+            "reviewer": row.reviewer, "evidence_hash": row.evidence_hash,
+            "policy_hash": row.policy_hash}

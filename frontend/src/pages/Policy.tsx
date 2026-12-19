@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
+import { useCanReview } from "../lib/session";
 import type { CheckRow, ExceptionRow } from "../lib/types";
 import {
   Button,
@@ -134,6 +135,24 @@ export function Policy({
                           <span className="font-medium">To do: </span>
                           {row.action}
                         </p>
+                        {row.signed_off_by ? (
+                          <p className="mt-1 text-[11px] text-calculated">
+                            Accepted by {row.signed_off_by}
+                          </p>
+                        ) : (
+                          row.severity === "high" &&
+                          !["conflict", "policy_open"].includes(row.category) && (
+                            <SignOff
+                              runId={runId}
+                              kind="exception"
+                              itemKey={row.key}
+                              onSaved={() => {
+                                load();
+                                onChange();
+                              }}
+                            />
+                          )
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -156,28 +175,6 @@ function Check({
   check: CheckRow;
   onSaved: () => void;
 }) {
-  const [note, setNote] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState(false);
-
-  async function save() {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.post(`/api/runs/${runId}/checks/${check.rule_id}/note`, {
-        reviewer_note: note.trim(),
-      });
-      setNote("");
-      setOpen(false);
-      onSaved();
-    } catch (cause) {
-      setError((cause as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <li className="px-4 py-3">
       <div className="flex items-start justify-between gap-4">
@@ -217,13 +214,64 @@ function Check({
 
       {check.reviewer_note && (
         <p className="mt-2 rounded bg-slate-50 px-2 py-1.5 text-[11px] text-slate-700">
-          <span className="font-medium">Reviewer: </span>
+          <span className="font-medium">Signed off by {check.signed_off_by}: </span>
           {check.reviewer_note}
         </p>
       )}
 
-      {check.status !== "pass" && (
-        <div className="mt-2">
+      {(check.status === "conditional" || check.status === "manual_review") &&
+        !check.signed_off_by && (
+          <SignOff runId={runId} kind="check" itemKey={check.rule_id} onSaved={onSaved} />
+        )}
+      {check.status === "fail" && (
+        <p className="mt-2 text-[11px] text-refused">
+          A failed limit cannot be signed off. It blocks a final release.
+        </p>
+      )}
+    </li>
+  );
+}
+
+/** Accept one open item, on the evidence and policy as they stand now. */
+function SignOff({
+  runId,
+  kind,
+  itemKey,
+  onSaved,
+}: {
+  runId: string;
+  kind: "check" | "exception";
+  itemKey: string;
+  onSaved: () => void;
+}) {
+  const canReview = useCanReview();
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post(`/api/runs/${runId}/signoffs`, {
+        kind,
+        item_key: itemKey,
+        rationale: note.trim(),
+      });
+      setNote("");
+      setOpen(false);
+      onSaved();
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!canReview) return null;
+  return (
+    <div className="mt-2">
           {open ? (
             <>
               <textarea
@@ -247,17 +295,15 @@ function Check({
                   onClick={save}
                   disabled={busy || note.trim().length < 3}
                 >
-                  Record note
+                  Sign off
                 </Button>
               </div>
             </>
           ) : (
             <Button variant="quiet" onClick={() => setOpen(true)}>
-              Add a reviewer note
+              Sign off with a reason
             </Button>
           )}
-        </div>
-      )}
-    </li>
+    </div>
   );
 }

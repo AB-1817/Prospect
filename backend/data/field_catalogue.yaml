@@ -55,6 +55,7 @@ fields:
     group: issuer
     type: number
     unit: SHARES
+    row_terms: ["offer for sale"]
     criticality: critical
     second_pass: true
     source: rhp
@@ -77,6 +78,7 @@ fields:
     group: issuer
     type: number
     unit: INR
+    range_end: low
     criticality: critical
     second_pass: true
     source: exchange
@@ -93,6 +95,7 @@ fields:
     group: issuer
     type: number
     unit: INR
+    range_end: high
     criticality: critical
     second_pass: true
     source: exchange
@@ -109,6 +112,7 @@ fields:
     group: issuer
     type: number
     unit: INR
+    row_terms: ["face value"]
     criticality: critical
     source: rhp
     sections: ["THE OFFER", "CAPITAL STRUCTURE"]
@@ -124,6 +128,7 @@ fields:
     group: issuer
     type: number
     unit: SHARES
+    row_terms: ["lot", "multiples"]
     criticality: critical
     source: exchange
     sections: []
@@ -135,6 +140,7 @@ fields:
     group: issuer
     type: number
     unit: SHARES
+    row_terms: ["prior to the offer", "pre-offer", "before the offer"]
     criticality: critical
     second_pass: true
     source: rhp
@@ -147,6 +153,7 @@ fields:
     group: issuer
     type: number
     unit: SHARES
+    row_terms: ["after the offer", "post-offer", "post the offer"]
     criticality: critical
     second_pass: true
     source: rhp
@@ -215,6 +222,7 @@ fields:
     group: issuer
     type: number
     unit: PERCENT
+    row_terms: ["promoters and promoter group", "promoter and promoter group", "promoters and members of the promoter group"]
     criticality: non_critical
     source: rhp
     sections: ["CAPITAL STRUCTURE"]
@@ -226,6 +234,7 @@ fields:
     group: issuer
     type: number
     unit: PERCENT
+    row_terms: ["promoters and promoter group", "promoter and promoter group", "promoters and members of the promoter group"]
     criticality: critical
     source: rhp
     sections: ["CAPITAL STRUCTURE"]
@@ -237,6 +246,7 @@ fields:
     group: issuer
     type: number
     unit: PERCENT
+    row_terms: ["qib", "qualified institutional"]
     criticality: non_critical
     source: rhp
     sections: ["THE OFFER"]
@@ -248,6 +258,7 @@ fields:
     group: issuer
     type: number
     unit: SHARES
+    row_terms: ["employee reservation"]
     criticality: non_critical
     source: rhp
     sections: ["THE OFFER"]
@@ -259,6 +270,7 @@ fields:
     group: issuer
     type: number
     unit: INR
+    row_terms: ["discount", "eligible employees"]
     criticality: non_critical
     source: exchange
     sections: []
@@ -272,6 +284,8 @@ fields:
     type: number
     unit: INR_MILLION
     period: FY2026
+    row_terms: ["revenue from operations", "turnover"]
+    row_excludes: ["percentage", "contribution", "growth"]
     criticality: critical
     second_pass: true
     source: rhp
@@ -285,6 +299,8 @@ fields:
     type: number
     unit: INR_MILLION
     period: FY2025
+    row_terms: ["revenue from operations", "turnover"]
+    row_excludes: ["percentage", "contribution", "growth"]
     criticality: critical
     source: rhp
     sections: ["RESTATED", "SUMMARY FINANCIAL INFORMATION"]
@@ -297,6 +313,8 @@ fields:
     type: number
     unit: INR_MILLION
     period: FY2024
+    row_terms: ["revenue from operations", "turnover"]
+    row_excludes: ["percentage", "contribution", "growth"]
     criticality: critical
     source: rhp
     sections: ["RESTATED", "SUMMARY FINANCIAL INFORMATION"]
@@ -309,6 +327,8 @@ fields:
     type: number
     unit: INR_MILLION
     period: FY2026
+    row_terms: ["profit loss for the period", "profit for the year", "profit loss for the year", "profit after tax", "incurred a loss", "loss for the period"]
+    row_excludes: ["before tax", "before exceptional", "comprehensive", "margin"]
     criticality: critical
     second_pass: true
     source: rhp
@@ -322,6 +342,8 @@ fields:
     type: number
     unit: INR_MILLION
     period: FY2025
+    row_terms: ["profit loss for the period", "profit for the year", "profit loss for the year", "profit after tax", "incurred a loss", "loss for the period"]
+    row_excludes: ["before tax", "before exceptional", "comprehensive", "margin"]
     criticality: critical
     source: rhp
     sections: ["RESTATED", "SUMMARY FINANCIAL INFORMATION"]
@@ -334,6 +356,8 @@ fields:
     type: number
     unit: INR_MILLION
     period: FY2024
+    row_terms: ["profit loss for the period", "profit for the year", "profit loss for the year", "profit after tax", "incurred a loss", "loss for the period"]
+    row_excludes: ["before tax", "before exceptional", "comprehensive", "margin"]
     criticality: critical
     source: rhp
     sections: ["RESTATED", "SUMMARY FINANCIAL INFORMATION"]
@@ -346,6 +370,8 @@ fields:
     type: number
     unit: INR_MILLION
     period: Q1FY2027
+    row_terms: ["profit loss for the period", "profit for the year", "profit loss for the year", "profit after tax", "incurred a loss", "loss for the period"]
+    row_excludes: ["before tax", "before exceptional", "comprehensive", "margin"]
     criticality: non_critical
     source: rhp
     sections: ["RISK FACTORS", "RESTATED"]
@@ -354,15 +380,17 @@ fields:
       A stub period. Negative if a loss.
 
   - key: ebitda_fy26
-    locate: ["ebitda"]
+    locate: ["reconciliation of restated profit for the year to ebitda", "reconciliation of non gaap measures"]
     label: EBITDA, FY2026
     group: financial
     type: number
     unit: INR_MILLION
     period: FY2026
+    row_terms: ["ebitda"]
+    row_excludes: ["margin", "net debt"]
     criticality: non_critical
     source: rhp
-    sections: ["BASIS FOR OFFER PRICE", "MANAGEMENT'S DISCUSSION"]
+    sections: ["DISCUSSION AND ANALYSIS"]
     hint: Earnings before interest, tax, depreciation and amortisation for FY2026.
 
   - key: net_worth_fy26
@@ -372,21 +400,25 @@ fields:
     type: number
     unit: INR_MILLION
     period: FY2026
+    row_terms: ["net worth", "total equity"]
+    row_excludes: ["return on", "number of", "per equity share"]
     criticality: critical
     source: rhp
     sections: ["DISCUSSION AND ANALYSIS", "RESTATED"]
     hint: Restated net worth as at March 31, 2026.
 
   - key: total_debt_fy26
-    locate: ["borrowings", "balance sheet"]
+    locate: ["total borrowings", "capital management", "net debt to equity ratio"]
     label: Total borrowings, FY2026
     group: financial
     type: number
     unit: INR_MILLION
     period: FY2026
+    row_terms: ["total borrowings"]
+    row_excludes: ["net debt", "less"]
     criticality: non_critical
     source: rhp
-    sections: ["RESTATED", "MANAGEMENT'S DISCUSSION"]
+    sections: ["RESTATED"]
     hint: Current plus non-current borrowings as at March 31, 2026.
 
   - key: diluted_eps_fy26
@@ -396,6 +428,8 @@ fields:
     type: number
     unit: INR
     period: FY2026
+    row_terms: ["diluted"]
+    row_excludes: []
     criticality: critical
     second_pass: true
     source: rhp
@@ -409,6 +443,8 @@ fields:
     type: number
     unit: INR
     period: FY2026
+    row_terms: ["basic"]
+    row_excludes: []
     criticality: non_critical
     source: rhp
     sections: ["BASIS FOR OFFER PRICE", "RESTATED"]
@@ -421,6 +457,8 @@ fields:
     type: number
     unit: INR
     period: FY2026
+    row_terms: ["net asset value", "nav"]
+    row_excludes: []
     criticality: non_critical
     source: rhp
     sections: ["DISCUSSION AND ANALYSIS", "BASIS FOR OFFER PRICE"]
@@ -433,34 +471,124 @@ fields:
     type: number
     unit: PERCENT
     period: FY2026
+    row_terms: ["ronw", "return on net worth"]
+    row_excludes: ["weight"]
     criticality: non_critical
     source: rhp
     sections: ["BASIS FOR OFFER PRICE"]
     hint: Return on net worth for FY2026 as disclosed.
 
   - key: operating_cash_flow_fy26
-    locate: ["cash flow from operating", "statement of cash flows"]
+    locate: ["cash from operating activities", "statement of cash flows"]
     label: Net cash from operating activities, FY2026
     group: financial
     type: number
     unit: INR_MILLION
     period: FY2026
+    row_terms: ["cash from operating activities", "cash from operating activities a", "cash used in operating activities"]
+    row_excludes: ["before working capital", "generated from"]
     criticality: non_critical
     source: rhp
     sections: ["RESTATED"]
     hint: Net cash generated from operating activities for FY2026.
 
   - key: contingent_liabilities_fy26
-    locate: ["contingent liabilities"]
+    locate: ["contingent liabilities and capital commitments", "bank guarantees"]
     label: Contingent liabilities, FY2026
     group: financial
     type: number
     unit: INR_MILLION
     period: FY2026
+    row_terms: ["bank guarantees", "contingent liabilities"]
+    row_excludes: ["commitments"]
     criticality: non_critical
     source: rhp
-    sections: ["SUMMARY OF CONTINGENT LIABILITIES", "RESTATED"]
+    sections: ["RESTATED"]
     hint: Aggregate contingent liabilities as at March 31, 2026.
+
+  - key: operating_cash_flow_fy25
+    locate: ["cash from operating activities", "statement of cash flows"]
+    label: Net cash from operating activities, FY2025
+    group: financial
+    type: number
+    unit: INR_MILLION
+    period: FY2025
+    row_terms: ["cash from operating activities"]
+    row_excludes: ["before working capital", "generated from"]
+    criticality: non_critical
+    source: rhp
+    sections: ["RESTATED"]
+    hint: Net cash generated from or used in operating activities for FY2025. Negative if used.
+
+  - key: top1_customer_pct_fy26
+    locate: ["largest customer", "top 5 customers"]
+    label: Largest customer, share of revenue, FY2026
+    group: financial
+    type: number
+    unit: PERCENT
+    period: FY2026
+    row_terms: ["largest customer", "largest"]
+    row_excludes: []
+    criticality: non_critical
+    source: rhp
+    sections: ["RISK FACTORS"]
+    hint: Largest customer as a percentage of revenue from operations in Fiscal 2026. The percentage column, not the amount.
+
+  - key: top5_customer_pct_fy26
+    locate: ["largest customer", "top 5 customers"]
+    label: Top 5 customers, share of revenue, FY2026
+    group: financial
+    type: number
+    unit: PERCENT
+    period: FY2026
+    row_terms: ["top 5"]
+    row_excludes: []
+    criticality: non_critical
+    source: rhp
+    sections: ["RISK FACTORS"]
+    hint: Top 5 customers as a percentage of revenue from operations in Fiscal 2026. The percentage column, not the amount.
+
+  - key: top10_customer_pct_fy26
+    locate: ["largest customer", "top 5 customers"]
+    label: Top 10 customers, share of revenue, FY2026
+    group: financial
+    type: number
+    unit: PERCENT
+    period: FY2026
+    row_terms: ["top 10"]
+    row_excludes: []
+    criticality: non_critical
+    source: rhp
+    sections: ["RISK FACTORS"]
+    hint: Top 10 customers as a percentage of revenue from operations in Fiscal 2026. The percentage column, not the amount.
+
+  - key: revenue_q2fy27
+    locate: ["consolidated financial results", "quarter ended"]
+    label: Revenue from operations, quarter to September 30 2026
+    group: financial
+    type: number
+    unit: INR_LAKH
+    period: Q2FY2027
+    row_terms: ["revenue from operations"]
+    row_excludes: []
+    criticality: non_critical
+    source: results
+    sections: []
+    hint: Consolidated revenue from operations for the quarter to September 30 2026, from the unaudited results filed with the exchange.
+
+  - key: pat_q2fy27
+    locate: ["consolidated financial results", "quarter ended"]
+    label: Profit after tax, quarter to September 30 2026
+    group: financial
+    type: number
+    unit: INR_LAKH
+    period: Q2FY2027
+    row_terms: ["for the period year net of tax", "for the period year net of"]
+    row_excludes: ["before tax", "before exceptional", "comprehensive"]
+    criticality: non_critical
+    source: results
+    sections: []
+    hint: Consolidated profit after tax for the quarter to September 30 2026, from the unaudited results filed with the exchange.
 
   # ------------------------------------------------------------- valuation
   - key: pe_upper_disclosed
@@ -480,6 +608,7 @@ fields:
     group: valuation
     type: number
     unit: TIMES
+    row_terms: ["average"]
     criticality: non_critical
     source: rhp
     sections: ["BASIS FOR OFFER PRICE"]
@@ -491,6 +620,7 @@ fields:
     group: valuation
     type: number
     unit: PERCENT
+    row_terms: ["weighted average"]
     criticality: non_critical
     source: rhp
     sections: ["BASIS FOR OFFER PRICE"]
@@ -502,6 +632,7 @@ fields:
     group: anchor
     type: number
     unit: SHARES
+    row_terms: ["anchor"]
     criticality: critical
     second_pass: true
     source: anchor
@@ -513,6 +644,7 @@ fields:
     group: anchor
     type: number
     unit: INR_MILLION
+    row_terms: ["total"]
     criticality: critical
     second_pass: true
     source: anchor
@@ -524,6 +656,7 @@ fields:
     group: anchor
     type: number
     unit: INR
+    row_terms: ["anchor"]
     criticality: critical
     source: anchor
     sections: []
@@ -534,6 +667,7 @@ fields:
     group: anchor
     type: number
     unit: PERCENT
+    row_terms: ["mutual fund"]
     criticality: non_critical
     source: anchor
     sections: []
@@ -568,6 +702,7 @@ fields:
     group: objects
     type: number
     unit: INR_MILLION
+    row_terms: ["total"]
     criticality: non_critical
     source: rhp
     sections: ["OBJECTS OF THE OFFER"]

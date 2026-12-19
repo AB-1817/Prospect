@@ -11,7 +11,9 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class DocumentOut(BaseModel):
@@ -30,6 +32,11 @@ class DocumentOut(BaseModel):
     retrieved_at: str | None = None
     notes: str | None = None
     ingested_at: datetime
+    published_on: str | None = None
+    published_basis: str | None = None
+    #: False when the decision date keeps this document out of the appraisal.
+    admissible: bool = True
+    excluded_because: str = ""
     rank: int
     readable: bool = True
 
@@ -72,6 +79,12 @@ class DecisionOut(BaseModel):
     chosen_field_id: int | None = None
     override_value: str | None = None
     override_unit: str | None = None
+    canonical_value: str | None = None
+    superseded: bool = False
+    evidence_document: str | None = None
+    evidence_document_id: int | None = None
+    evidence_page: int | None = None
+    evidence_quote: str | None = None
     rationale: str
     reviewer: str
     decided_at: datetime
@@ -86,6 +99,7 @@ class ConflictOut(BaseModel):
     suggested_reason: str = ""
     gap_pct: float | None = None
     resolved: bool
+    reopened: int = 0
     decision_id: int | None = None
     created_at: datetime
 
@@ -117,9 +131,12 @@ class CheckOut(BaseModel):
     policy_version: str
     policy_hash: str
     reviewer_note: str | None = None
+    signed_off_by: str | None = None
 
 
 class ExceptionOut(BaseModel):
+    key: str = ""
+    signed_off_by: str | None = None
     category: str
     severity: str
     subject: str
@@ -140,6 +157,8 @@ class OutputOut(BaseModel):
     policy_hash: str | None = None
     model_name: str | None = None
     created_at: datetime
+    release_id: int | None = None
+    status: str = "draft"
 
 
 class AuditOut(BaseModel):
@@ -171,6 +190,9 @@ class RunOut(BaseModel):
     stage: str
     model_name: str | None = None
     policy_hash: str | None = None
+    decision_date: str | None = None
+    #: "model" or "seeded": where this case's readings came from.
+    data_origin: str = "none"
     created_at: datetime
     documents: int = 0
     verified_fields: int = 0
@@ -198,32 +220,73 @@ class RunSummary(BaseModel):
 
 # ------------------------------------------------------------- requests
 
-class RunCreate(BaseModel):
-    issuer: str = Field(min_length=1, max_length=256)
-    run_id: str | None = Field(default=None, max_length=64)
+class Request(BaseModel):
+    """Unknown fields are an error, so a body that tries to name a reviewer
+    or a role is refused rather than quietly ignored."""
+
+    model_config = ConfigDict(extra="forbid")
 
 
-class DecisionIn(BaseModel):
+ISO_DATE = r"^\d{4}-\d{2}-\d{2}$"
+
+
+class LoginIn(Request):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=256)
+
+
+class RunCreate(Request):
+    issuer: str = Field(min_length=1, max_length=256, pattern=r"\S")
+    run_id: str | None = Field(default=None, max_length=64,
+                               pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+    decision_date: str | None = Field(default=None, pattern=ISO_DATE)
+
+
+class DecisionDateIn(Request):
+    decision_date: str | None = Field(default=None, pattern=ISO_DATE)
+    rationale: str = Field(max_length=2000)
+
+
+class PublicationDateIn(Request):
+    published_on: str = Field(pattern=ISO_DATE)
+    rationale: str = Field(max_length=2000)
+
+
+class EvidenceIn(Request):
+    document_id: int
+    page: int = Field(ge=1)
+    quote: str = Field(min_length=1, max_length=4000)
+
+
+class DecisionIn(Request):
     """A reviewer choosing, or correcting. One of the two, never neither."""
 
     chosen_field_id: int | None = None
-    override_value: str | None = None
+    override_value: str | None = Field(default=None, max_length=1000)
     override_unit: str | None = None
-    rationale: str = Field(min_length=3, max_length=2000)
-    reviewer: str | None = Field(default=None, max_length=128)
+    evidence: EvidenceIn | None = None
+    rationale: str = Field(max_length=2000)
 
 
-class CheckNoteIn(BaseModel):
-    reviewer_note: str = Field(min_length=3, max_length=2000)
-    reviewer: str | None = Field(default=None, max_length=128)
+class MilestonesIn(Request):
+    milestones: dict[str, str | None]
+    rationale: str = Field(max_length=2000)
 
 
-class ExtractionIn(BaseModel):
+class SignoffIn(Request):
+    kind: Literal["check", "exception"]
+    item_key: str = Field(min_length=1, max_length=320)
+    rationale: str = Field(max_length=2000)
+
+
+class ExtractionIn(Request):
     document_id: int | None = None
     only: list[str] | None = None
-    limit: int | None = Field(default=None, ge=1, le=200)
 
 
-class ReleaseIn(BaseModel):
-    reviewer: str | None = Field(default=None, max_length=128)
+class ReleaseIn(Request):
     narrative: dict[str, str] | None = None
+
+
+class ApprovalIn(Request):
+    note: str = Field(max_length=2000)

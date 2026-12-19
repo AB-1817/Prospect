@@ -12,12 +12,15 @@ a printed number invents a third that is on no page at all.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from backend.models import (
+    Confidentiality,
     Criticality,
     Document,
     Exception_,
@@ -30,6 +33,7 @@ from backend.services.extractor.field_catalogue import Catalogue, FieldSpec, loa
 from backend.services.extractor.gemini import GeminiExtractor
 from backend.services.extractor.router import route_field
 from backend.services.extractor.verifier import GateResult, second_pass_agrees, verify
+from backend.services.parser.layout import as_rows
 from backend.services.parser.pdf_parser import (
     ParsedDocument,
     build_page_labels,
@@ -39,6 +43,12 @@ from backend.services.parser.pdf_parser import (
 from backend.services.parser.section_map import build_section_map
 
 log = logging.getLogger(__name__)
+
+
+def may_send(llm, document: Document) -> bool:
+    """Only a public document may be read by a model on another machine."""
+    return (not getattr(llm, "remote", False)
+            or document.confidentiality == Confidentiality.PUBLIC)
 
 
 @dataclass
@@ -103,7 +113,17 @@ class ExtractionPipeline:
     # ------------------------------------------------------------------ run
 
     def run(self, document: Document, only: list[str] | None = None) -> PassReport:
-        """Extract every field this document is the source for."""
+        """Extract every field this document is the source for.
+
+        A field already verified from this document is left alone. One that
+        failed or was not found is read again and stored as a further pass,
+        so the first attempt stays on record.
+        """
+        if not may_send(self.llm, document):
+            raise PermissionError(
+                f"{document.file_name} is classified "
+                f"{document.confidentiality.value}. Only public documents may be "
+                f"sent to a model outside this machine.")
         doc = load(document.stored_path)
         # The page cache holds each page's normalised text for keyword
         # scoring, keyed by page number alone. Page 3 of the prospectus and
@@ -118,6 +138,11 @@ class ExtractionPipeline:
         specs = [s for s in self.catalogue
                  if s.sought_in(document.doc_type.value)
                  and (only is None or s.key in only)]
+        done = {k for k, in self.db.execute(select(ExtractedField.field_key).where(
+            ExtractedField.run_id == self.run_id,
+            ExtractedField.document_id == document.id,
+            ExtractedField.status == VerificationStatus.VERIFIED))}
+        specs = [s for s in specs if s.key not in done]
 
         report = PassReport(self.run_id)
         for spec in specs:
@@ -129,13 +154,41 @@ class ExtractionPipeline:
                subject=document.doc_id, payload=report.summary())
         return report
 
+    def _fit(self, doc: ParsedDocument, route) -> list[int]:
+        """Drop the least promising pages until the reader can take them."""
+        limit = getattr(self.llm, "max_prompt_chars", None)
+        if not limit:
+            return route.pages
+        kept, used = [], 0
+        for p in route.ranked or route.pages:
+            size = len(as_rows(doc.page(p)))
+            if kept and used + size > limit:
+                continue
+            kept.append(p)
+            used += size
+        return sorted(kept)
+
+    def _begin(self, spec: FieldSpec, document: Document) -> int:
+        """The pass number for this reading, retiring an earlier failure."""
+        last = self.db.execute(select(func.max(ExtractedField.pass_index)).where(
+            ExtractedField.run_id == self.run_id,
+            ExtractedField.field_key == spec.key,
+            ExtractedField.document_id == document.id)).scalar()
+        if last:
+            self.db.execute(update(Exception_).where(
+                Exception_.run_id == self.run_id,
+                Exception_.subject.startswith(f"{spec.key}: ")
+            ).values(resolved=True))
+        return (last or 0) + 1
+
     # ---------------------------------------------------------------- field
 
     def _one_field(self, spec, document, doc, sections, labels, inverse,
                    report: PassReport) -> FieldOutcome:
         route = route_field(doc, spec, sections, self._page_cache)
-        pages = route.pages
-        prompt = build_prompt(spec, _pages_text(doc, pages, labels))
+        pages = self._fit(doc, route)
+        prompt = build_prompt(spec, _pages_text(
+            doc, pages, labels, spec, getattr(self.llm, "max_prompt_chars", None)))
 
         try:
             reply = self.llm.extract(prompt, key=spec.key,
@@ -148,6 +201,9 @@ class ExtractionPipeline:
         report.calls += 1
         report.cached += int(reply.cached)
         extraction = reply.extraction
+        if spec.is_numeric:
+            extraction = extraction.model_copy(
+                update={"value": _figure_in(extraction.value)})
 
         if not extraction.found:
             reason = extraction.not_found_reason or "the model reported no value"
@@ -170,6 +226,9 @@ class ExtractionPipeline:
                 return FieldOutcome(spec, VerificationStatus.FAILED, extraction, gate,
                                     pages, note=disagreement, second=second)
 
+        if second is not None:
+            reader = getattr(self.llm, "second", None) or self.llm
+            gate.second_reader = reader.model
         self._store_verified(spec, document, extraction, gate)
         if gate.ambiguous_row:
             self._exception(
@@ -197,8 +256,9 @@ class ExtractionPipeline:
             "\n\nRead the pages again from the beginning and report what you "
             "find. Do not rely on any earlier answer."
         )
+        reader = getattr(self.llm, "second", None) or self.llm
         try:
-            reply = self.llm.extract(reread, temperature=0.0, key=spec.key)
+            reply = reader.extract(reread, temperature=0.0, key=spec.key)
         except Exception as exc:  # noqa: BLE001
             log.warning("second pass unavailable for %s: %s", spec.key, exc)
             return None, None        # one verified reading stands rather than none
@@ -236,7 +296,7 @@ class ExtractionPipeline:
             document_id=document.id, page=gate.printed_page, quote=e.quote,
             bbox=gate.bbox, model_confidence=e.confidence,
             status=VerificationStatus.VERIFIED, gate_report=gate.to_dict(),
-            model_name=self.llm.model,
+            model_name=self.llm.model, pass_index=self._begin(spec, document),
         ))
         record(self.db, self.run_id, "field.verified", subject=spec.key,
                source_ref=f"{document.doc_id} p.{gate.printed_page}",
@@ -257,6 +317,7 @@ class ExtractionPipeline:
             status=VerificationStatus.FAILED,
             gate_report=gate.to_dict() if gate else None,
             missing_reason=reason, model_name=self.llm.model,
+            pass_index=self._begin(spec, document),
         ))
         self._exception(
             "unsupported_value", spec.key,
@@ -276,6 +337,7 @@ class ExtractionPipeline:
             group=spec.group, criticality=Criticality(spec.criticality),
             document_id=document.id, status=VerificationStatus.MISSING,
             missing_reason=reason, model_name=self.llm.model,
+            pass_index=self._begin(spec, document),
         ))
         self._exception(
             "missing_field", spec.key,
@@ -294,18 +356,47 @@ class ExtractionPipeline:
         ))
 
 
-def _pages_text(doc: ParsedDocument, pages: list[int], labels: dict[int, int]) -> str:
+def _pages_text(doc: ParsedDocument, pages: list[int], labels: dict[int, int],
+                spec: FieldSpec | None = None, limit: int | None = None) -> str:
     """The routed pages, each headed by the number printed on it."""
     out = []
     for p in pages:
-        out.append(f"\n===== PAGE {labels.get(p, p)} =====\n{doc.page(p).text}")
+        text = as_rows(doc.page(p))
+        if limit and len(text) > limit:
+            text = _window(text, spec, limit)
+        out.append(f"\n===== PAGE {labels.get(p, p)} =====\n{text}")
     return "".join(out)
+
+
+def _window(text: str, spec: FieldSpec | None, limit: int) -> str:
+    """The part of one very long page, such as a newspaper's, worth reading."""
+    low = text.lower()
+    hits = [low.find(w.lower()) for w in [*(spec.locate if spec else []),
+                                          spec.label if spec else ""] if w]
+    hits = [h for h in hits if h >= 0]
+    start = max(0, (min(hits) if hits else 0) - limit // 4)
+    return text[start:start + limit]
+
+
+def _figure_in(value: str | None) -> str | None:
+    """"Up to 12,174,046 Equity Shares" holds one figure; return that figure.
+
+    Nothing is guessed: with two figures, or none, the text is left as it is
+    and the gate decides. The gate still has to find the figure on the page.
+    """
+    if value is None:
+        return None
+    found = re.findall(r"\(\s*\d[\d,]*(?:\.\d+)?\s*\)|-?\d[\d,]*(?:\.\d+)?", value)
+    return found[0] if len(found) == 1 else value
 
 
 def _num(value: str | None) -> float | None:
     if value is None:
         return None
+    text = str(value).replace(",", "").replace("\u20b9", "").strip()
+    if text.startswith("(") and text.endswith(")"):
+        text = "-" + text[1:-1]
     try:
-        return float(str(value).replace(",", "").replace("\u20b9", "").strip())
+        return float(text)
     except ValueError:
         return None

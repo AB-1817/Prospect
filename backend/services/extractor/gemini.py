@@ -61,6 +61,13 @@ class _RateLimiter:
 
 
 class GeminiExtractor:
+    #: Pages leave this machine when this reader is used.
+    remote = True
+    #: Another model that can read independently, when there is one.
+    second = None
+    #: The most page text to show at once; None means all routed pages.
+    max_prompt_chars: int | None = None
+
     def __init__(self, api_key: str | None = None, model: str | None = None,
                  use_cache: bool = True):
         self.api_key = api_key if api_key is not None else settings.gemini_api_key
