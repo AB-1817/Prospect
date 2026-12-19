@@ -516,6 +516,11 @@ export interface Evaluation {
     answered_by: Record<string, number>;
     /** Said once per run when a provider's allowance ran out. */
     fell_back: string[];
+    /** Which stage lost each reading that did not make it. */
+    where_it_was_lost: {
+      counts: Record<string, number>;
+      advice: Record<string, string>;
+    };
     fields: number;
     not_run: number;
     correct: number;
@@ -533,6 +538,8 @@ export interface Evaluation {
       expected: string;
       reason: string;
       model: string | null;
+      stage: string;
+      routed_to_the_answer: boolean | null;
     }>;
   };
 }

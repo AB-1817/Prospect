@@ -37,6 +37,7 @@ from sqlalchemy.pool import StaticPool
 from backend.config import settings
 from backend.db import Base
 from backend.models.core import Confidentiality, ExtractedField, VerificationStatus
+from backend.services.extractor import diagnosis
 from backend.services.extractor.annotations import GoldEntry, _same, load_gold_set
 from backend.services.extractor.contract import Extraction
 from backend.services.extractor.field_catalogue import load_catalogue
@@ -155,7 +156,13 @@ def live(only: list[str] | None = None, say=print) -> dict:
                 ExtractedField.field_key == entry.key,
                 ExtractedField.document_id == doc.id)
                 .order_by(ExtractedField.id.desc())).scalars().first()
-            row = _judge(entry, ef)
+            # Was the answer even on a page we showed the model? That is
+            # what separates a router miss from a model miss, and it is the
+            # first thing to know when coverage is short.
+            shown = [o.pages for o in report.outcomes if o.spec.key == entry.key]
+            on_a_routed_page = (entry.page in shown[0]
+                                if shown and shown[0] and entry.page else None)
+            row = _judge(entry, ef, on_a_routed_page)
             row["seconds"] = round(time.perf_counter() - t0, 1)
             rows.append(row)
             say(f"{row['outcome']:16s} {entry.key:30s} read {row['read']!r} "
@@ -165,6 +172,7 @@ def live(only: list[str] | None = None, say=print) -> dict:
     def n(*outcomes):
         return sum(1 for r in rows if r["outcome"] in outcomes)
 
+    by_stage = diagnosis.summarise([r["stage"] for r in rows])
     by_model: dict[str, int] = {}
     for row in rows:
         name = row.get("model") or "unknown"
@@ -176,6 +184,7 @@ def live(only: list[str] | None = None, say=print) -> dict:
         "provider": type(llm).__name__,
         "model": getattr(llm, "primary", llm).model,
         "answered_by": by_model,
+        "where_it_was_lost": by_stage,
         "fell_back": getattr(llm, "failures", []),
         "second_model": llm.second.model if llm.second else None,
         "fields": ran, "not_run": n("not_run"),
@@ -191,7 +200,8 @@ def live(only: list[str] | None = None, say=print) -> dict:
     }
 
 
-def _judge(entry: GoldEntry, ef: ExtractedField | None) -> dict:
+def _judge(entry: GoldEntry, ef: ExtractedField | None,
+           on_a_routed_page: bool | None = None) -> dict:
     raw = ef.raw_value if ef else None
     right = raw is not None and _same(_number(entry.value), _number(raw),
                                       entry.value or "", raw)
@@ -204,7 +214,15 @@ def _judge(entry: GoldEntry, ef: ExtractedField | None) -> dict:
         outcome = "right_refused" if right else "wrong_refused"
     else:
         outcome = "not_found"
-    return {"key": entry.key, "outcome": outcome, "read": raw,
+    gate = (ef.gate_report or {}) if ef else {}
+    where = diagnosis.stage(
+        status=ef.status.value.lower() if ef else None,
+        failed_check=gate.get("failed_check"),
+        missing_reason=(ef.missing_reason if ef else None),
+        answer_was_on_a_routed_page=on_a_routed_page,
+        found=bool(raw))
+    return {"key": entry.key, "outcome": outcome, "read": raw, "stage": where,
+            "routed_to_the_answer": on_a_routed_page,
             "expected": entry.value, "page": ef.page if ef else None,
             "model": ef.model_name if ef else None,
             "reason": reason,

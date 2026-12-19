@@ -139,7 +139,7 @@ def misnamed(page: Page, spec, value: str, match: Match) -> str | None:
         words = [w for w in rows[index] if re.fullmatch(r"[A-Za-z]{2,}[,.]?", w.text)]
         if _is_prose(rows[index], cell) or len(words) >= 5:
             text += " " + _sentence(page, cell)
-        why = _line_item(spec, own, text)
+        why = _line_item(spec, own, text, _caption(rows, index))
         if why is None:
             return None
     return why or "the figure could not be located as a cell on the page"
@@ -187,7 +187,7 @@ def _prove_cell(page: Page, rows: list[list[Word]], index: int, cell: Word,
     out.basis = out.basis or _page_basis(page)
 
     # 1. the row is the line item that was asked for
-    bad = _line_item(spec, own_label, text)
+    bad = _line_item(spec, own_label, text, _caption(rows, index))
     if bad:
         out.status, out.failed, out.reason = "mismatch", "cell_row", bad
         return out
@@ -332,7 +332,45 @@ def _fold(text: str) -> str:
     return " ".join(normalise_text(text).replace("/", " ").split())
 
 
-def _line_item(spec, own: str, text: str) -> str | None:
+#: A row label that states no line item of its own: a total, a subtotal, or
+#: a date. What such a row holds is named by the table it sits in.
+_SUMMARY = re.compile(
+    r"^\(?[A-Za-z]?\)?\s*(grand\s+)?totals?\b"
+    r"|^(as\s+(on|of|at)\b|for\s+the\s+(year|period|quarter)\b)"
+    r"|^\(?\d{1,2}[-/][A-Za-z]{3}[-/]\d{2,4}\)?$"
+    r"|^\(?(19|20)\d\d\)?$", re.I)
+
+
+def _is_summary_label(own: str) -> bool:
+    return bool(_SUMMARY.match(_fold(own).strip()))
+
+
+def _caption(rows, index: int, limit: int = 10) -> str:
+    """The sentence introducing the table this row sits in.
+
+    A prospectus often names the line item once, above the table, and labels
+    the rows by date: "Reconciliation of Net Worth to Net Asset Value per
+    Equity Share", and under it rows reading "As on March 31, 2026". The row
+    does say what the figure is; it does it one line further up.
+    """
+    out: list[str] = []
+    for j in range(index - 1, max(-1, index - limit), -1):
+        row = rows[j]
+        if sum(1 for w in row if _is_number(w)) >= 2:
+            continue                        # another data row; keep looking
+        if _is_header_row(row):
+            continue                        # the column headings
+        line = " ".join(w.text for w in row).strip()
+        letters = sum(c.isalpha() for c in line)
+        if letters < 8:
+            continue
+        out.append(line)
+        if len(out) >= 2 or letters > 30:
+            break
+    return " ".join(reversed(out))
+
+
+def _line_item(spec, own: str, text: str, caption: str = "") -> str | None:
     """Why this row is not the line item asked for, or None if it is."""
     stream = _fold(text)
     for phrase in getattr(spec, "row_excludes", ()) or ():
@@ -340,10 +378,16 @@ def _line_item(spec, own: str, text: str) -> str | None:
             return (f"the figure is in the row \"{text.strip()[:90]}\", which is "
                     f"not {spec.label} (it reads \"{phrase}\")")
     wanted = getattr(spec, "row_terms", ()) or ()
-    if wanted and not any(_fold(p) in stream for p in wanted):
-        return (f"the figure is in the row \"{text.strip()[:90]}\", which does "
-                f"not name {spec.label}")
-    return None
+    if not wanted or any(_fold(p) in stream for p in wanted):
+        return None
+    # A total or a date names nothing by itself, so the table's caption may
+    # name it. Only for such a row: an ordinary row in a well-captioned
+    # table still has to say what it holds.
+    if caption and _is_summary_label(own) and any(
+            _fold(p) in _fold(caption) for p in wanted):
+        return None
+    return (f"the figure is in the row \"{text.strip()[:90]}\", which does "
+            f"not name {spec.label}")
 
 
 # -------------------------------------------------------------- the column
