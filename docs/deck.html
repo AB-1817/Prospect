@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prospect — AUreka 2026 UC2 — Team Outliers</title>
+<style>
+  :root{
+    --purple:#4A1D7E; --purple-d:#331256; --orange:#E8601C; --ink:#17161F;
+    --mute:#5C5868; --line:#E2DFEA; --tintp:#F4F0FA; --tinto:#FDF1EA;
+    --good:#166C42; --bad:#B3261E; --warn:#9A6400; --paper:#FFFFFF;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#2A2733;font-family:"Segoe UI",Arial,Helvetica,sans-serif;color:var(--ink)}
+  .slide{width:1600px;height:900px;background:var(--paper);position:relative;
+         overflow:hidden;page-break-after:always;padding:52px 64px 76px;
+         display:flex;flex-direction:column}
+  .slide + .slide{margin-top:28px}
+  h1{font-size:46px;line-height:1.06;letter-spacing:-.4px}
+  h2{font-size:38px;line-height:1.08;letter-spacing:-.3px;color:var(--purple)}
+  .sub{font-size:19px;color:var(--mute);margin-top:9px;font-style:italic}
+  .head{display:flex;justify-content:space-between;align-items:flex-start;gap:30px}
+  .brand{text-align:right;flex:none}
+  .brand b{display:block;font-size:15px;letter-spacing:3.4px;color:var(--purple)}
+  .brand span{font-size:12.5px;color:var(--mute);letter-spacing:1.2px}
+  .body{margin-top:28px;flex:1;display:flex;flex-direction:column;gap:22px;min-height:0;
+        justify-content:space-between}
+  .body > .row{flex:none;min-height:0}
+  .body > .row.grow{flex:1}
+  .body > .row.auto{flex:none}
+  .col{display:flex;flex-direction:column}
+  .col > .card{flex:1}
+  .row{display:flex;gap:22px;align-items:stretch}
+  .col{flex:1;min-width:0}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+  .card.tint{background:var(--tintp);border-color:#E0D7F0}
+  .card.warm{background:var(--tinto);border-color:#F6D8C4}
+  .card.dark{background:var(--purple);color:#fff;border:none}
+  .card.dark h3,.card.dark .k{color:#fff}
+  h3{font-size:21px;line-height:1.2;margin-bottom:10px}
+  h3 .n{display:inline-flex;width:30px;height:30px;border-radius:50%;background:var(--purple);
+        color:#fff;font-size:15px;align-items:center;justify-content:center;margin-right:11px;
+        vertical-align:2px}
+  h3 .n.o{background:var(--orange)}
+  p,li,td,th{font-size:16.5px;line-height:1.46}
+  p + p{margin-top:9px}
+  ul{list-style:none}
+  li{padding-left:20px;position:relative;margin-top:7px}
+  li:before{content:"";position:absolute;left:3px;top:10px;width:7px;height:7px;
+            border-radius:50%;background:var(--orange)}
+  .mute{color:var(--mute)}
+  b.k{color:var(--purple)}
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;font-size:13.5px;letter-spacing:.7px;text-transform:uppercase;
+     color:var(--mute);font-weight:600;padding:0 12px 8px 0;border-bottom:1px solid var(--line)}
+  td{padding:9px 12px 9px 0;border-bottom:1px solid #F0EEF4;vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  .mono{font-family:"Consolas","Courier New",monospace;font-size:15px}
+  .tag{display:inline-block;font-size:12.5px;font-weight:700;letter-spacing:.8px;
+       padding:3px 9px;border-radius:5px}
+  .pass{background:#E4F3EB;color:var(--good)}
+  .fail{background:#FBE7E5;color:var(--bad)}
+  .hold{background:#FBF0D9;color:var(--warn)}
+  .stat{font-size:52px;font-weight:700;line-height:1;letter-spacing:-1.5px}
+  .stat.p{color:var(--purple)} .stat.o{color:var(--orange)}
+  .stat.g{color:var(--good)} .stat.r{color:var(--bad)}
+  .slabel{font-size:14.5px;color:var(--mute);margin-top:8px;line-height:1.35}
+  .foot{position:absolute;left:64px;right:64px;bottom:22px;font-size:13px;color:#8A8596;
+        font-style:italic}
+  .pill{display:inline-block;background:var(--tinto);color:#A8450F;font-size:13px;
+        font-weight:700;letter-spacing:.6px;padding:4px 11px;border-radius:999px}
+  .flow{display:flex;gap:10px}
+  .step{flex:1;background:var(--tintp);border:1px solid #E0D7F0;border-radius:12px;padding:13px 14px}
+  .step .s{font-size:12.5px;font-weight:700;color:var(--orange);letter-spacing:1px}
+  .step h4{font-size:16.5px;margin:4px 0 5px}
+  .step p{font-size:14px;line-height:1.36;color:var(--mute)}
+  .quote{background:#FFF8E6;border-left:5px solid #E9B949;border-radius:0 10px 10px 0;
+         padding:12px 16px;font-size:16px}
+  .refuse{background:#FBE7E5;border-left:5px solid var(--bad);border-radius:0 10px 10px 0;
+          padding:12px 16px;font-size:16px}
+  .ok{background:#E8F5EE;border-left:5px solid var(--good);border-radius:0 10px 10px 0;
+      padding:12px 16px;font-size:16px}
+  img.shot{width:100%;height:100%;object-fit:cover;object-position:top left;
+           border:1px solid var(--line);border-radius:10px;display:block}
+  .shotwrap{flex:1;min-height:0;display:flex}
+  .chips .card{padding:13px 16px;text-align:center}
+  .chips .stat{font-size:38px}
+  .chips .slabel{margin-top:4px;font-size:13.5px}
+  /* title slide */
+  .title{background:var(--purple-d);color:#fff;padding:0;display:block}
+  .title .inner{position:absolute;left:92px;right:92px;top:150px}
+  .title h1{font-size:92px;letter-spacing:-2px;line-height:1}
+  .title .tag2{font-size:25px;color:#D8C9EE;margin-top:20px;font-style:italic}
+  .title .grid{display:flex;gap:56px;margin-top:62px}
+  .title .lab{font-size:13px;letter-spacing:2.6px;color:#B69FD8;text-transform:uppercase}
+  .title .val{font-size:21px;margin-top:9px;line-height:1.5}
+  .band{position:absolute;right:-180px;top:-240px;width:760px;height:760px;border-radius:50%;
+        background:#5C2A96;opacity:.55}
+  .band2{position:absolute;right:120px;bottom:-320px;width:520px;height:520px;border-radius:50%;
+         background:var(--orange);opacity:.22}
+  .title .foot{color:#B69FD8;font-style:normal}
+</style>
+</head>
+<body>
+
+<!-- 1 ------------------------------------------------------------------ -->
+<section class="slide title">
+  <div class="band"></div><div class="band2"></div>
+  <div class="inner">
+    <div style="font-size:14px;letter-spacing:4px;color:#B69FD8">AUREKA 2026 · USE CASE 2 · ROUND 3</div>
+    <h1>Prospect</h1>
+    <div class="tag2">AI extracts. Code calculates. Policy checks. A named person approves.</div>
+    <div class="grid">
+      <div>
+        <div class="lab">Use case</div>
+        <div class="val">AI-powered IPO note and<br>investment working automation</div>
+      </div>
+      <div>
+        <div class="lab">Reference case</div>
+        <div class="val">Tonbo Imaging India Limited<br>₹852.18 Cr · 100% offer for sale · RHP 554 pages</div>
+      </div>
+      <div>
+        <div class="lab">Team Outliers</div>
+        <div class="val">Akash Bhuyan · Rahul Atkare<br>Sudarshan Pol · Sarthak Kadam</div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">Built, tested and measured. Every figure in this deck comes from the running system or from a measurement script in the repository.</div>
+</section>
+
+<!-- 2 ------------------------------------------------------------------ -->
+<section class="slide">
+  <div class="head">
+    <div><h2>The problem is not reading the prospectus</h2>
+      <div class="sub">It is proving, afterwards, that every number in the note is the right one</div></div>
+    <div class="brand"><b>PROSPECT</b><span>UC2 · AUreka 2026</span></div>
+  </div>
+  <div class="body">
+    <div class="row">
+      <div class="col card">
+        <h3><span class="n">1</span>The sources already disagree</h3>
+        <table>
+          <tr><td>Issue size</td><td class="mono">RHP ₹852.18 Cr</td><td class="mono mute">Portal ₹852.09 Cr</td></tr>
+          <tr><td>Anchor book</td><td class="mono">BSE ₹255.36 Cr</td><td class="mono mute">Portal ₹255.35 Cr</td></tr>
+          <tr><td>MF share of anchor</td><td class="mono">BSE 57.72%</td><td class="mono mute">Broker 54.98%</td></tr>
+          <tr><td>Price to book</td><td class="mono">RHP 7.25×</td><td class="mono mute">Portal 1.54×</td></tr>
+        </table>
+        <p class="mute" style="margin-top:12px">A note that silently picks one value is worse than no
+          automation: it hides the disagreement under a clean-looking number.</p>
+      </div>
+      <div class="col card warm">
+        <h3><span class="n o">2</span>And one figure can be right on every count but one</h3>
+        <p>The restated statement of profit and loss prints four periods side by side on printed page 329.</p>
+        <div class="quote" style="margin-top:12px">
+          <span class="mono">Restated Profit / (Loss) for the period / year, net of tax<br>
+          <b>(177.37)&nbsp;&nbsp;&nbsp;508.80&nbsp;&nbsp;&nbsp;727.57&nbsp;&nbsp;&nbsp;685.43</b></span>
+          <div class="mute" style="font-size:14px;margin-top:6px">Q1 FY27 · FY2026 · FY2025 · FY2024</div>
+        </div>
+        <p style="margin-top:12px">Ask for FY2026 profit and a model may answer <b class="k">₹727.57 Mn</b>.
+          Right document, right page, right row, the number genuinely printed in the quoted line
+          — and wrong by a year. A page-level citation check passes it.</p>
+      </div>
+    </div>
+    <div class="row">
+      <div class="col card tint"><h3>Scale and mixed media</h3>
+        <p class="mute">554 pages; one field sits in three sections 200 pages apart. The policy extract is a
+          13-page scan, the price-band advertisements are newspaper scans, one in Hindi.</p></div>
+      <div class="col card tint"><h3>Units and periods</h3>
+        <p class="mute">₹5,531.59 Mn, ₹553.16 Cr and ₹55,315.9 lakh are one number; a mix-up is wrong by 100×.
+          Q1 FY27 is three months and a loss of ₹17.74 Cr — set against a year it destroys every ratio.</p></div>
+      <div class="col card tint"><h3>Zero tolerance</h3>
+        <p class="mute">A mis-cited figure is not a bad answer. It is a bad investment decision
+          with the bank's capital, defended later in front of an auditor.</p></div>
+    </div>
+  </div>
+  <div class="foot">Conflicts compiled from the public Tonbo offer documents, the BSE anchor intimation and public IPO portals; the restated figures are from the RHP, printed page 329.</div>
+</section>
+
+<!-- 3 ------------------------------------------------------------------ -->
+<section class="slide">
+  <div class="head">
+    <div><h2>Seven objections an auditor raised, and the control for each</h2>
+      <div class="sub">What changed between the design round and the system that runs today</div></div>
+    <div class="brand"><b>PROSPECT</b><span>UC2 · AUreka 2026</span></div>
+  </div>
+  <div class="body">
+    <table>
+      <tr><th style="width:30%">The objection</th><th style="width:42%">The control, enforced in code</th><th>Where it lives</th></tr>
+      <tr><td><b>"A page is not a cell."</b></td>
+          <td>The figure's row label, column heading, period, accounting basis and scale are read from the
+              page's word coordinates. A cell the page cannot settle is refused, not accepted with a warning.</td>
+          <td class="mono mute">extractor/cellproof.py</td></tr>
+      <tr><td><b>"Who is 'the reviewer'?"</b></td>
+          <td>Identity is a signed-in session. A name or role in a header or a request body is not read at all
+              — a body that names one is rejected rather than ignored.</td>
+          <td class="mono mute">services/auth.py · routers/deps.py</td></tr>
+      <tr><td><b>"Anyone can click Generate."</b></td>
+          <td>A draft is a working paper and says so on its face. A final release needs an approver who did not
+              prepare the case, with every blocking item closed against the same evidence hash and policy file.</td>
+          <td class="mono mute">services/release_control.py</td></tr>
+      <tr><td><b>"A correction is a back door."</b></td>
+          <td>A reviewer's correction needs the document, page and sentence, and goes through the same gate as
+              the model's reading. A blank rationale is refused.</td>
+          <td class="mono mute">services/decisions.py</td></tr>
+      <tr><td><b>"Today's filing improves yesterday's decision."</b></td>
+          <td>A case has a decision date. A document published after it, or whose date nobody recorded, takes
+              no part in the appraisal — and the screen names what was left out.</td>
+          <td class="mono mute">engine/appraisal.py</td></tr>
+      <tr><td><b>"Not every difference is a contradiction."</b></td>
+          <td>Gross against net, consolidated against standalone, two decimal places against three: each is
+              named from the case's own verified facts before anything is raised as a conflict.</td>
+          <td class="mono mute">services/semantics.py</td></tr>
+      <tr><td><b>"How much may the bank actually bid?"</b></td>
+          <td>RBI's aggregate and direct capital-market ceilings, kept separate from AU's internal limits, with
+              the binding limit named — on an openly simulated bank position.</td>
+          <td class="mono mute">services/capacity.py</td></tr>
+    </table>
+    <div class="row chips">
+      <div class="col card tint"><div class="stat p">463</div>
+        <div class="slabel">tests, run on every change</div></div>
+      <div class="col card tint"><div class="stat p">58</div>
+        <div class="slabel">API routes, every one behind a session</div></div>
+      <div class="col card tint"><div class="stat p">9</div>
+        <div class="slabel">screens, each with a count of open items</div></div>
+      <div class="col card tint"><div class="stat o">0</div>
+        <div class="slabel">figures in an output without a proved cell</div></div>
+    </div>
+  </div>
+  <div class="foot">Each control has at least one test that fails if it stops being true. 463 tests pass with the supplied case package; 318 pass and 145 skip, with a reason, on a machine without it.</div>
+</section>
+
+<!-- 4 ------------------------------------------------------------------ -->
+<section class="slide">
+  <div class="head">
+    <div><h2>A verification pipeline, not a document chatbot</h2>
+      <div class="sub">The model occupies one lane; everything after it is deterministic code the model cannot reach</div></div>
+    <div class="brand"><b>PROSPECT</b><span>UC2 · AUreka 2026</span></div>
+  </div>
+  <div class="body">
+    <div class="flow">
+      <div class="step"><div class="s">01 INGEST</div><h4>Registry</h4>
+        <p>SHA-256, type, owner, confidentiality tag, publication date.</p></div>
+      <div class="step"><div class="s">02 PARSE</div><h4>Text with coordinates</h4>
+        <p>PyMuPDF words and boxes; Tesseract for the three scans, cached by checksum.</p></div>
+      <div class="step"><div class="s">03 ROUTE</div><h4>2–6 pages per field</h4>
+        <p>A section map built from the prospectus's own contents. No vector store.</p></div>
+      <div class="step" style="background:#FDF1EA;border-color:#F6D8C4"><div class="s">04 EXTRACT</div><h4>AI only here</h4>
+        <p>Value, unit, period, page and the verbatim sentence. Critical fields read twice, by two models.</p></div>
+      <div class="step"><div class="s">05 VERIFY</div><h4>The gate</h4>
+        <p>Quote on page, number in quote, unit, period — and the cell the figure sits in.</p></div>
+      <div class="step"><div class="s">06 RECONCILE</div><h4>Conflicts</h4>
+        <p>Ranked sources, differences explained or withheld. Nothing auto-chosen.</p></div>
+      <div class="step"><div class="s">07 COMPUTE</div><h4>Decimal + policy</h4>
+        <p>Exact arithmetic with lineage; YAML rules with clause references.</p></div>
+      <div class="step"><div class="s">08 RELEASE</div><h4>Draft → approved</h4>
+        <p>Reconciled workbook, note, exceptions, audit trail. Approval is a separate act.</p></div>
+    </div>
+    <div class="row grow">
+      <div class="col card"><h3>The AI layer <span class="pill">reads and drafts</span></h3>
+        <ul><li>Locates a field and reports the value with the page and the exact sentence.</li>
+            <li>Reads a scanned clause or a Hindi price-band advertisement — locally, never a confidential one.</li>
+            <li><b>It may never</b> compute, choose between sources, pass a check or approve. Those words are not in its output schema.</li></ul>
+        <div class="quote" style="margin-top:12px;font-size:15px">Reads printed page 329 and answers
+          <span class="mono">508.80, INR_MILLION, FY2026</span>, quoting the restated profit line.</div>
+      </div>
+      <div class="col card"><h3>The deterministic layer <span class="pill">checks and calculates</span></h3>
+        <ul><li>The gate: sentence on the page, figure in the sentence, cell proved, unit and period agreed.</li>
+            <li>Decimal arithmetic on unrounded inputs, every metric carrying its formula and lineage.</li>
+            <li>Policy as YAML, each rule stamped with its clause and the policy file's hash.</li></ul>
+        <div class="ok" style="margin-top:12px;font-size:15px">Converts 508.80 Mn to ₹50.88 Cr once, then
+          <span class="mono">P/E = 700 ÷ 8.88 = 78.83×</span>, both inputs carrying their pages.</div>
+      </div>
+      <div class="col card"><h3>The human layer <span class="pill">decides</span></h3>
+        <ul><li>Resolves conflicts and corrects values — with evidence, a reason, and their account's name.</li>
+            <li>Signs off what cannot be concluded; a failed limit cannot be signed off at all.</li>
+            <li>Approves the release, if they did not prepare it. The committee still writes the recommendation.</li></ul>
+        <div class="card tint" style="margin-top:12px;padding:12px 14px;font-size:15px">Sees RHP ₹852.18 Cr
+          against a portal's ₹852.09 Cr, picks the RHP, types why — and the choice is stamped with their
+          account and the time.</div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">Routed, not retrieved: each prompt sees between two and six pages of 554, chosen by a section map, because the question is not "which pages are about this" but "which page states this".</div>
+</section>
+
+<!-- 5 ------------------------------------------------------------------ -->
+<section class="slide">
+  <div class="head">
+    <div><h2>The core idea: a figure must prove its cell, not just its page</h2>
+      <div class="sub">The same claim, offered three ways, and what the system does with each</div></div>
+    <div class="brand"><b>PROSPECT</b><span>UC2 · AUreka 2026</span></div>
+  </div>
+  <div class="body">
+    <div class="row">
+      <div class="col" style="flex:1.15">
+        <div class="card">
+          <h3>What the model must return</h3>
+          <div class="mono" style="background:#231C34;color:#E9E1F7;padding:14px 16px;border-radius:10px;line-height:1.5">
+            { "field": "pat_fy26",<br>
+            &nbsp;&nbsp;"value": 508.80, "unit": "INR_MILLION",<br>
+            &nbsp;&nbsp;"period": "FY2026", "page": 329,<br>
+            &nbsp;&nbsp;"quote": "Restated Profit / (Loss) ... 508.80" }
+          </div>
+          <p class="mute" style="margin-top:11px">It cannot return a bare number. Confidence is recorded and
+            confers nothing.</p>
+        </div>
+        <div class="card" style="margin-top:18px">
+          <h3>Then code tries to break it</h3>
+          <ul>
+            <li>Is the cited page one we actually showed it?</li>
+            <li>Is the quoted sentence on that page?</li>
+            <li>Is the number inside that sentence?</li>
+            <li>Do the unit and the period match the catalogue?</li>
+            <li><b class="k">Which row and column is the figure in, on the page's own coordinates?</b></li>
+            <li>Does an independent second model read the same thing?</li>
+          </ul>
+        </div>
+      </div>
+      <div class="col" style="flex:1.35">
+        <div class="card">
+          <h3>Three claims against one page</h3>
+          <div class="ok"><b>508.80 as FY2026</b> → accepted.<br>
+            <span class="mono" style="font-size:14.5px">sits in the row "Restated Profit / (Loss) for the period /
+            year, net of tax" and the FY2026 column, consolidated</span></div>
+          <div class="refuse" style="margin-top:12px"><b>727.57 as FY2026</b> → refused.<br>
+            <span class="mono" style="font-size:14.5px">727.57 is the FY2025 figure (column "March 31, 2025"),
+            but FY2026 was asked for</span></div>
+          <div class="refuse" style="margin-top:12px"><b>(177.37) as FY2026</b> → refused.<br>
+            <span class="mono" style="font-size:14.5px">(177.37) is the Q1FY2027 figure (column "June 2026"),
+            but FY2026 was asked for</span>
+            <div class="mute" style="font-size:14px;margin-top:5px">This one is not hypothetical: it is what the
+              live model answered.</div></div>
+          <p style="margin-top:14px">The reviewer gets no more trust than the model. Offer 727.57 as a
+            <i>correction</i>, with the same page and quote, and the same sentence comes back.</p>
+        </div>
+        <div class="card dark" style="margin-top:18px">
+          <div class="row" style="gap:28px;align-items:center">
+            <div style="flex:none"><div class="stat" style="color:#fff">0 of 83</div>
+              <div class="slabel" style="color:#D8C9EE">wrong neighbouring figures accepted</div></div>
+            <div><p>Every annotated reading was pushed through the gate, and then every <i>other</i> figure
+              printed in the same table row was offered in its place. Eighty-three substitutions, none
+              accepted — and all 47 correct readings still passed.</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">Measured by <span class="mono">python -m backend.evaluate</span>, which anyone can re-run against the supplied PDFs.</div>
+</section>
+
+<!-- 6 ------------------------------------------------------------------ -->
+<section class="slide">
+  <div class="head">
+    <div><h2>Who may do what, and what a release actually is</h2>
+      <div class="sub">A draft is a working paper; a final release is an act with a name attached</div></div>
+    <div class="brand"><b>PROSPECT</b><span>UC2 · AUreka 2026</span></div>
+  </div>
+  <div class="body">
+    <div class="row">
+      <div class="col card tint">
+        <h3><span class="n">1</span>Identity</h3>
+        <p>Sign-in with scrypt-hashed passwords and an eight-hour session. There is no default account and
+          no role dropdown.</p>
+        <p>Four roles: <b>analyst</b> reads, <b>reviewer</b> prepares, <b>approver</b> approves,
+          <b>admin</b> administers. Confidential documents are refused to an analyst at the point the
+          content would leave the process — page images, quotes, downloads.</p>
+      </div>
+      <div class="col card tint">
+        <h3><span class="n">2</span>Evidence version</h3>
+        <p>A SHA-256 over everything the figures rest on: every fact with its page, sentence and document
+          checksum, every decision, the decision date and the exposure position.</p>
+        <p>A sign-off is bound to that hash <i>and</i> the policy hash. Change one input and the sign-offs
+          stop counting — the screen says so rather than letting a stale approval stand.</p>
+      </div>
+      <div class="col card tint">
+        <h3><span class="n">3</span>Separation of duties</h3>
+        <p>The approver must not be one of the people who prepared the case. Correcting a field, signing an
+          item off or generating the draft all disqualify.</p>
+        <p>A refused approval is itself an audit event, with the reason and the account that attempted it.</p>
+      </div>
+    </div>
+    <div class="row">
+      <div class="col" style="flex:1.1">
+        <div class="card">
+          <h3>Three refusals the demo performs live</h3>
+          <div class="refuse"><b>₹727.57 Mn offered as FY2026 profit</b><br>
+            <span class="mono" style="font-size:14.5px">page 329 does not support it: 727.57 is the FY2025 figure</span></div>
+          <div class="refuse" style="margin-top:10px"><b>The preparer tries to approve their own draft</b><br>
+            <span class="mono" style="font-size:14.5px">only an approver can approve a release; you are signed in as reviewer</span></div>
+          <div class="refuse" style="margin-top:10px"><b>The approver tries, with items still open</b><br>
+            <span class="mono" style="font-size:14.5px">6 item(s) stand between this draft and a final release</span>
+            <span class="mute" style="font-size:14px"> — each listed, each saying whether it may be signed off or must be fixed</span></div>
+        </div>
+      </div>
+      <div class="col card dark">
+        <h3>The audit package</h3>
+        <p>One download holds the evidence, the decisions, the sign-offs, the lineage, the policy file as
+          used, the released files and their checksums — and a <span class="mono">verify.py</span> that
+          recomputes the hash chain with no part of this system running.</p>
+        <div class="mono" style="background:#2E1550;border-radius:10px;padding:13px 15px;margin-top:13px;
+             font-size:15px;line-height:1.55">
+          $ python verify.py<br>
+          15 files, 112 audit events<br>
+          <span style="color:#9BE3B8">VERIFIED: nothing has been altered</span>
+        </div>
+        <p style="margin-top:12px">Inspection readiness is an export, not a reconstruction exercise.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot">Every action — system or human, accepted or refused — is an append-only, hash-chained event. Correcting a value adds an event; it never edits history.</div>
+</section>
+
+<!-- 7 ------------------------------------------------------------------ -->
+<section class="slide">
+  <div class="head">
+    <div><h2>Decision support the metrics do not give you</h2>
+      <div class="sub">Four questions a committee asks, answered without a recommendation anywhere</div></div>
+    <div class="brand"><b>PROSPECT</b><span>UC2 · AUreka 2026</span></div>
+  </div>
+  <div class="body">
+    <div class="row">
+      <div class="col card">
+        <h3><span class="n">1</span>What was knowable on the day</h3>
+        <p>The case is appraised as at <b>15 October 2026</b>, the day the offer opened. The 5 November
+          results filing is registered, checksummed and audited — and excluded, by name, on the screen.</p>
+        <p class="mute">Set the date to 30 November instead and the same case gains two facts. The difference
+          is shown, not hidden.</p>
+      </div>
+      <div class="col card">
+        <h3><span class="n">2</span>How much the bank may bid</h3>
+        <table style="margin-top:4px">
+          <tr><td>RBI aggregate, 40% of Tier 1</td><td class="mono">₹4,000 Cr</td><td><span class="tag pass">WITHIN</span></td></tr>
+          <tr><td>RBI direct, 20% of Tier 1</td><td class="mono">₹2,000 Cr</td><td><span class="tag pass">WITHIN</span></td></tr>
+          <tr><td>Internal ceiling, 12%</td><td class="mono">₹1,200 Cr</td><td><span class="tag pass">WITHIN</span></td></tr>
+          <tr><td>One industry or group</td><td class="mono">₹50 Cr</td><td><span class="tag fail">BREACH</span></td></tr>
+          <tr><td>Below 1% of post-issue capital</td><td class="mono">₹40.1 Cr</td><td><span class="tag pass">WITHIN</span></td></tr>
+        </table>
+        <p style="margin-top:10px">A ₹40 Cr bid breaches the group cap first. The binding limit is named, with
+          the largest permitted bid in lots.</p>
+      </div>
+      <div class="col card">
+        <h3><span class="n">3</span>What to ask the issuer</h3>
+        <ul>
+          <li>Revenue down <b>22.7%</b>, profit down <b>30.1%</b> in the last full year.</li>
+          <li>A loss of <b>₹17.74 Cr</b> in the quarter before the offer.</li>
+          <li>Ten customers are <b>77.8%</b> of revenue.</li>
+          <li>FY2026 profit ₹50.88 Cr against operating cash of <b>−₹63.22 Cr</b>.</li>
+        </ul>
+        <p class="mute" style="margin-top:9px;font-size:15.5px;line-height:1.4">Each names its figures and pages and ends in questions.
+          No score, no verdict. Litigation, related parties and audit qualifications report
+          <b>not assessed</b> — silence would read as a clean result.</p>
+      </div>
+    </div>
+    <div class="row">
+      <div class="col card warm" style="flex:1.2">
+        <h3><span class="n o">4</span>Wrong, or simply a different definition?</h3>
+        <div class="row" style="gap:16px">
+          <div class="col"><p>The portal's <b>₹852.09 Cr</b> against the system's <b>₹852.18 Cr</b> is not a
+            contradiction. It is the offer at the cap price <i>after the employee discount</i>, and the
+            verified facts account for the ₹0.09 Cr in full.</p>
+            <p class="mute">The old prototype would have raised it as a conflict and spent a reviewer's
+              afternoon on it. A genuine contradiction still is one.</p></div>
+          <div class="col mono" style="font-size:14.5px;line-height:1.75">
+            852.18 &nbsp;gross at the cap price<br>
+            852.09 &nbsp;after the employee discount<br>
+            851.20 &nbsp;net offer, employee portion out<br>
+            809.57 &nbsp;gross at the floor price
+          </div>
+        </div>
+      </div>
+      <div class="col card">
+        <h3>After allotment</h3>
+        <p>Anchor lock-in from the prospectus itself (printed page 121): half the shares for 30 days, half for
+          90. The stop-loss level sits at 5% below the price paid.</p>
+        <p><b>A stop loss on shares that cannot be sold is a warning, not an instruction</b> — so a trigger
+          inside the lock-in window says exactly that. Nothing here places or recommends a trade.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot">Bank capital position and internal limits are simulated and labelled as such on every screen; the RBI percentages are from secondary summaries and are marked unconfirmed. See the limits slide.</div>
+</section>
+
+<!-- 8 ------------------------------------------------------------------ -->
+<section class="slide">
+  <div class="head">
+    <div><h2>Four deliverables, and a workspace built for a reviewer in a hurry</h2>
+      <div class="sub">Nine screens, each carrying a count of its open items — these are screenshots of the running system</div></div>
+    <div class="brand"><b>PROSPECT</b><span>UC2 · AUreka 2026</span></div>
+  </div>
+  <div class="body">
+    <div class="row grow">
+      <div class="col" style="flex:1.45;min-height:0">
+        <div class="shotwrap"><img class="shot" src="shot-calc.png" alt="Calculations screen: a metric walked back to its sources"></div>
+        <p class="mute" style="margin-top:9px;font-size:14.5px">Calculations → lineage: formula, each input, the
+          document, page and sentence, the cell the figure sits in, the evidence version and the release it
+          went into.</p>
+      </div>
+      <div class="col">
+        <div class="card"><h3>IPO Working · Excel</h3>
+          <p class="mute">Every extracted value on an Inputs sheet, each cell commented with its document and
+            page; live formulas reference it. After it is written, all <b>90</b> formulas are read back out of
+            the saved file and re-derived in Python with Decimal. One divergence and nothing is released.</p></div>
+        <div class="card" style="margin-top:14px"><h3>IC Note · Word</h3>
+          <p class="mute">Every material fact footnoted with its document and page. DRAFT watermark until
+            approval. The <b>Recommendation section ships empty</b> — the committee writes it.</p></div>
+        <div class="card" style="margin-top:14px"><h3>Exception report · Excel, and the audit trail</h3>
+          <p class="mute">Missing critical fields, open conflicts, refused readings with their reason,
+            fields held back by the decision date — and beside it the hash-chained audit trail as CSV.</p></div>
+      </div>
+    </div>
+    <div class="row auto">
+      <div class="col card tint" style="flex:none;width:300px">
+        <p style="font-size:15px"><b>EXTRACTED FACT</b> · from a document, with its page.<br>
+        <b>SYSTEM CALCULATION</b> · computed, formula shown.<br>
+        <b>AI DRAFT</b> · prose, labelled, needs review.</p>
+      </div>
+      <div class="col card">
+        <p>A reader can tell at a glance which sentences are evidence, which are arithmetic and which are prose
+          a person must still sign off. A field that could not be found prints as
+          <b>"Not available in sources — critical"</b>, so a gap is never mistaken for a zero. And a case built
+          from hand annotations rather than a live model is labelled <b>seeded</b> on every screen.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot">Screens: Documents · Extraction · Conflicts · Calculations · Policy · Decision support · Outputs · Audit · Scorecard.</div>
+</section>
+
+<!-- 9 ------------------------------------------------------------------ -->
+<section class="slide">
+  <div class="head">
+    <div><h2>What we measured, including what went badly</h2>
+      <div class="sub">One issuer, re-runnable from the repository — read this table pessimistically, it is meant to be</div></div>
+    <div class="brand"><b>PROSPECT</b><span>UC2 · AUreka 2026</span></div>
+  </div>
+  <div class="body">
+    <div class="row">
+      <div class="col card" style="flex:1.1">
+        <h3>The live model, field by field</h3>
+        <p class="mute" style="margin-top:-4px">46 annotated fields read from the public documents by
+          <span class="mono">openai/gpt-oss-120b</span>, 19 December 2026</p>
+        <table style="margin-top:12px">
+          <tr><td style="width:62%">Read correctly <b>and</b> accepted by the gate</td>
+              <td class="mono" style="font-size:19px"><b>22</b></td><td><span class="tag pass">GOOD</span></td></tr>
+          <tr><td>Wrong, and refused by the gate</td><td class="mono" style="font-size:19px"><b>10</b></td>
+              <td><span class="tag pass">WORKING</span></td></tr>
+          <tr><td><b>Right, but refused by our own checks</b></td><td class="mono" style="font-size:19px"><b>9</b></td>
+              <td><span class="tag hold">OUR DEFECT</span></td></tr>
+          <tr><td>Nothing found</td><td class="mono" style="font-size:19px"><b>4</b></td><td><span class="tag hold">GAP</span></td></tr>
+          <tr><td>Accepted but not matching the annotation</td><td class="mono" style="font-size:19px"><b>1</b></td>
+              <td><span class="tag fail">COUNTED AGAINST US</span></td></tr>
+        </table>
+        <p style="margin-top:12px">Just under half the catalogue comes out usable end to end. The nine
+          false refusals are checks of ours that are too strict — a value quoted with its surrounding
+          words, a column heading printed too far above its row. They cost coverage, not correctness.
+          The single mismatch is the two exchange names quoted with the prospectus's own abbreviations;
+          we left it counted against us rather than widen the comparison to suit ourselves.</p>
+      </div>
+      <div class="col">
+        <div class="card dark">
+          <div class="stat" style="color:#fff">0 <span style="font-size:26px;font-weight:400">of 83</span></div>
+          <div class="slabel" style="color:#D8C9EE">wrong neighbouring figures accepted by the gate,
+            with all 47 correct readings still passing</div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <table>
+            <tr><th>Criterion</th><th>Target</th><th>Measured</th></tr>
+            <tr><td>Numerical accuracy</td><td class="mute">100%</td><td><b class="mono">100%</b> · 90/90 formulas</td></tr>
+            <tr><td>Source traceability</td><td class="mute">100%</td><td><b class="mono">100%</b> · 45/45 facts</td></tr>
+            <tr><td>Output completeness</td><td class="mute">≥90%</td><td><b class="mono">95.45%</b> · 42/44</td></tr>
+            <tr><td>Auditability</td><td class="mute">100%</td><td><b class="mono">100%</b> · chain intact</td></tr>
+            <tr><td>Policy checks concluded</td><td class="mute">100%</td><td><b class="mono">57.14%</b> · 4/7</td></tr>
+            <tr><td>Extraction accuracy</td><td class="mute">≥95%</td><td class="mute">not reported on a seeded run</td></tr>
+            <tr><td>Productivity</td><td class="mute">≥60%</td><td class="mute">not measured</td></tr>
+          </table>
+        </div>
+        <div class="card warm" style="margin-top:16px">
+          <p><b>Three numbers we will not claim.</b> Three policy checks are held for a person, because two
+            need the bank's own position and one needs a figure the RHP prints as <span class="mono">[●]</span>.
+            A seeded run does not score itself against its own answer key. And productivity is a person's
+            hours, which this system cannot observe and will not estimate.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">Caveats we will not bury: the prompt and the page layout were tuned while looking at a handful of fields of this same prospectus, so these figures are optimistic for a second issuer in a way one case cannot quantify.</div>
+</section>
+
+<!-- 10 ----------------------------------------------------------------- -->
+<section class="slide">
+  <div class="head">
+    <div><h2>What is simulated, what is unconfirmed, and what it will never do</h2>
+      <div class="sub">Stated on the slide, on the screen and in the repository — not in a footnote</div></div>
+    <div class="brand"><b>PROSPECT</b><span>UC2 · AUreka 2026</span></div>
+  </div>
+  <div class="body">
+    <div class="row">
+      <div class="col card warm">
+        <h3>Simulated, and labelled everywhere</h3>
+        <ul>
+          <li><b>The bank's capital position.</b> Round illustrative figures — a Tier 1 of ₹10,000 Cr and so on.
+            They exercise the exposure engine; they do not describe AU Small Finance Bank. An authorised
+            position drops in at a git-ignored path and is used in preference.</li>
+          <li><b>The internal limits</b> — a 12% ceiling, a ₹50 Cr group cap — are ours, kept in a separate
+            block from the regulatory ones precisely so the two are never confused.</li>
+          <li><b>The attention thresholds</b> in the risk engine are the team's judgement, written where a
+            reader can disagree with them.</li>
+        </ul>
+        <div class="refuse" style="margin-top:12px"><b>Unconfirmed:</b> the RBI 40% and 20% ceilings are from
+          secondary summaries. The file marks them <span class="mono">confirmed_against_primary_text: false</span>
+          and the screen says so under the table. Compliance must check them against the Master Circular.</div>
+      </div>
+      <div class="col card">
+        <h3>The confidentiality boundary, enforced not promised</h3>
+        <p>The investment policy extract and the capital market exposure summary are classified Confidential
+          by the organisers' own rules. They are <b>never sent to any external service</b>: the pipeline
+          raises rather than handing a non-public document to a remote model, and the OCR engine declares
+          whether it reads locally before a page is given to it.</p>
+        <p>Of 55 catalogue fields exactly one comes from a non-public document, and it is read locally. The
+          supplied package is not in the repository, and the measurement script reports which fields it did
+          not send.</p>
+        <p class="mute">Secrets live in the environment, never in source, logs or exports. Uploaded files are
+          content-addressed and immutable; regeneration writes a new version and never overwrites a source.</p>
+      </div>
+      <div class="col card dark">
+        <h3>What Prospect will never do</h3>
+        <ul>
+          <li>Make, approve or execute an investment decision.</li>
+          <li>Fill the Recommendation section of the IC Note.</li>
+          <li>Invent a value for a field it could not find.</li>
+          <li>Resolve a conflict without a person and a reason.</li>
+          <li>Compute a financial number inside a language model.</li>
+          <li>Pass a policy check when an input or the policy version is uncertain.</li>
+          <li>Let a failed limit be waived by a sign-off.</li>
+          <li>Place or recommend a trade.</li>
+        </ul>
+        <p style="margin-top:12px;color:#D8C9EE">Each is enforced in code and covered by a test, not stated as
+          an intention in a prompt.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot">Governance rules for this case: no confidential or restricted information to an unapproved public AI service, repository or collaboration platform; data used only for the authorised hackathon purpose.</div>
+</section>
+
+<!-- 11 ----------------------------------------------------------------- -->
+<section class="slide">
+  <div class="head">
+    <div><h2>Where this goes</h2>
+      <div class="sub">From one IPO note to every appraisal the bank writes — earning trust on known answers first</div></div>
+    <div class="brand"><b>PROSPECT</b><span>UC2 · AUreka 2026</span></div>
+  </div>
+  <div class="body">
+    <div class="row">
+      <div class="col card tint"><h3><span class="n">1</span>Retrospective proof</h3>
+        <p class="mute">Replay IPOs AU Bank has already appraised and compare the generated working against the
+          note the team actually produced. Trust is earned on known answers, and it is also how the false
+          refusals above get found and fixed.</p></div>
+      <div class="col card tint"><h3><span class="n">2</span>Shadow running</h3>
+        <p class="mute">The system drafts alongside the analyst on live deals without being relied on, while the
+          gold set grows into a real internal benchmark across issuers and registrars.</p></div>
+      <div class="col card tint"><h3><span class="n">3</span>Primary first draft</h3>
+        <p class="mute">Prospect produces the first draft for every Mainboard and SME issue; the analyst reviews,
+          corrects and approves. The exception report becomes the working agenda.</p></div>
+      <div class="col card tint"><h3><span class="n">4</span>Beyond IPOs</h3>
+        <p class="mute">The same ingest–verify–compute–release spine covers NCD and bond appraisals, credit memos
+          and periodic reviews. The document changes; the trust model does not.</p></div>
+    </div>
+    <div class="row">
+      <div class="col card" style="flex:1.3">
+        <h3>What each desk gets on day one</h3>
+        <div class="row" style="gap:20px">
+          <div class="col"><p><b>DCM analyst.</b> The re-verification pass disappears: every field one click
+            from its page and its cell. Reading shifts from finding numbers to judging them.</p></div>
+          <div class="col"><p><b>Investment committee.</b> Headroom figures rather than a pass/fail list, every
+            figure traceable during the meeting, and the open questions already written down.</p></div>
+          <div class="col"><p><b>Risk, compliance and audit.</b> A hash-chained record of who changed what and
+            why, and an inspection pack that verifies itself.</p></div>
+        </div>
+      </div>
+      <div class="col card dark" style="flex:.95">
+        <h3>What we are actually building</h3>
+        <p>Not a faster way to write an IC note — a way for a bank to let AI touch an investment paper without
+          giving up the audit trail.</p>
+        <p style="margin-top:14px;font-size:19px"><b>Every figure cited to its cell.<br>
+          Every disagreement decided by a named person.<br>
+          Every release approved by a second one.</b></p>
+      </div>
+    </div>
+  </div>
+  <div class="foot">Prospect · Team Outliers · Akash Bhuyan, Rahul Atkare, Sudarshan Pol, Sarthak Kadam · AUreka 2026, Use Case 2.</div>
+</section>
+
+</body>
+</html>
