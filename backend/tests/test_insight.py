@@ -107,8 +107,12 @@ class TestPointInTime:
 
 # ---------------------------------------------------------------- exposure
 
+#: The RBI ceilings are measured against net worth as on March 31 of the
+#: previous year (Master Circular - Exposure Norms, para 2.3.2.2), not
+#: against Tier 1 capital, which is what this fixture used to say.
 POSITION = {"simulated": True, "label": "test", "as_of": "x",
-            "tier1_solo_cr": 1000, "tier1_consolidated_cr": 1100,
+            "net_worth_prev_march_cr": 1000,
+            "net_worth_prev_march_consolidated_cr": 1100,
             "aggregate_cme_solo_cr": 100, "aggregate_cme_consolidated_cr": 100,
             "direct_cme_solo_cr": 170, "group_exposure_cr": 0}
 
@@ -122,11 +126,12 @@ class TestCapacity:
         assert D(r["maximum_bid"]["value_cr"]) <= 20
         assert D(r["maximum_bid"]["lots"]) == 20 * 10_000_000 // (700 * 21)
         assert not r["within_every_limit"]
-        assert r["simulated"] is True and r["regulation_confirmed"] is False
+        assert r["simulated"] is True
 
     def test_below_one_per_cent_excludes_one_per_cent(self, tonbo):
         ap = appraisal.build(tonbo, RUN)
-        rich = {**POSITION, "tier1_solo_cr": 100000, "tier1_consolidated_cr": 100000,
+        rich = {**POSITION, "net_worth_prev_march_cr": 100000,
+                "net_worth_prev_march_consolidated_cr": 100000,
                 "group_exposure_cr": 0}
         r = capacity.assess(ap, D("40.09747"), position=rich)   # exactly 1%
         holding = next(x for x in r["limits"] if x["id"] == "internal_holding")
@@ -144,6 +149,61 @@ class TestCapacity:
         assert {x["kind"] for x in r["limits"]} == {"regulatory", "internal"}
         assert all(x["kind"] == "regulatory" for x in r["limits"]
                    if x["id"].startswith("rbi_"))
+
+    def test_the_regulatory_ceilings_rest_on_net_worth_not_tier_1(self):
+        """The circular says net worth as on March 31 of the previous year.
+
+        An earlier version of the limits file used Tier 1 capital, which is a
+        different and usually larger number, so it overstated the headroom.
+        """
+        config = capacity._read(capacity.LIMITS)
+        rbi = config["regulatory"]
+        assert rbi["confirmed_against_primary_text"] is True
+        assert rbi["citation"]["reference"].startswith("RBI/")
+        assert "2.3.2.2" in rbi["citation"]["paragraphs"]
+        for limit in rbi["limits"]:
+            assert limit["base"].startswith("net_worth_prev_march"), limit["id"]
+
+    def test_a_figure_recorded_as_null_is_not_tested_and_says_why(self, tonbo):
+        """Null means nobody has published it. It must not read as zero."""
+        unknown = {**POSITION, "net_worth_prev_march_consolidated_cr": None}
+        r = capacity.assess(appraisal.build(tonbo, RUN), D("1"), position=unknown)
+        row = next(x for x in r["limits"] if x["id"] == "rbi_aggregate_consolidated")
+        assert row["status"] == "not tested"
+        assert row["ceiling"] is None
+        assert "not available" in row["why_not_tested"]
+        assert not r["within_every_limit"], (
+            "a limit nobody could test is not a limit the bid passed")
+
+    def test_a_figure_that_is_not_a_number_is_not_tested(self, tonbo):
+        bad = {**POSITION, "net_worth_prev_march_cr": "about a thousand"}
+        r = capacity.assess(appraisal.build(tonbo, RUN), D("1"), position=bad)
+        row = next(x for x in r["limits"] if x["id"] == "rbi_aggregate_solo")
+        assert row["status"] == "not tested" and "not a number" in row["why_not_tested"]
+
+    def test_zero_used_is_tested_and_is_not_confused_with_missing(self, tonbo):
+        """Zero is a measurement; absent is not."""
+        r = capacity.assess(appraisal.build(tonbo, RUN), D("1"),
+                            position={**POSITION, "direct_cme_solo_cr": 0})
+        row = next(x for x in r["limits"] if x["id"] == "rbi_direct_solo")
+        assert row["status"] == "within" and D(row["used"]) == 0
+
+    @pytest.mark.parametrize("bid", ["0", "-1", "-0.01"])
+    def test_a_bid_has_to_be_positive(self, tonbo, bid):
+        with pytest.raises(ValueError):
+            capacity.assess(appraisal.build(tonbo, RUN), D(bid), position=POSITION)
+
+    def test_every_figure_says_where_it_came_from(self, tonbo):
+        """A limit is only as good as its weakest input, so each says which."""
+        r = capacity.assess(appraisal.build(tonbo, RUN), D("1"))
+        assert r["citation"]["title"].startswith("Master Circular")
+        assert r["base_rule"].startswith("net worth as on March 31")
+        bases = {b for row in r["limits"] for b in row["bases"]}
+        assert "simulated" in bases, "the utilisation figures are invented"
+        assert {"lower_bound_from_published", "published"} & bases, (
+            "the capital base is published and should say so")
+        used = r["position_provenance"]["aggregate_cme_solo_cr"]
+        assert used["basis"] == "simulated" and used["source"]
 
     def test_it_is_not_shown_to_an_analyst(self, api, people):
         url = f"/api/runs/{RUN}/exposure-capacity?bid_cr="

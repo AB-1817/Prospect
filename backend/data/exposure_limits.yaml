@@ -1,40 +1,84 @@
 # Limits on what the bank may put into the capital market.
 #
-# Two lists, never merged. The regulator's limits are the same for every bank.
-# The bank's own limits are its choice, usually tighter, and configurable.
+# Two lists, never merged. The regulator's limits are the same for every bank
+# and are quoted from the circular. The bank's own limits are its choice,
+# usually tighter, and configurable -- the circular expressly allows a lower
+# in-house ceiling (para 2.3.2.3).
 
 regulatory:
   source: >-
-    RBI capital market exposure directions for commercial banks, effective
-    1 April 2026. Percentages were taken from published summaries of the
-    directions and must be confirmed against the RBI text before real use.
-  confirmed_against_primary_text: false
+    RBI Master Circular - Exposure Norms, section 2.3, Capital Market
+    Exposure. Both ceilings are percentages of net worth as on March 31 of
+    the previous year, on a solo basis (2.3.2.2 A) and on a consolidated
+    basis (2.3.2.2 B).
+  citation:
+    title: "Master Circular - Exposure Norms"
+    reference: "RBI/2015-16/70 DBOD.No.Dir.BC.12/13.03.00/2015-16"
+    dated: "2015-07-01"
+    paragraphs: >-
+      2.3.2.2 (A) solo and (B) consolidated for the ceilings; 2.3.3 for the
+      definition of net worth; 2.3.4 for what is excluded from both ceilings
+    url: "https://www.rbi.org.in/Scripts/BS_ViewMasCirculardetails.aspx?id=9875"
+  confirmed_against_primary_text: true
+  confirmed_on: "2026-12-20"
+  confirmed_note: >-
+    Read against the circular text itself, which corrected this file. An
+    earlier version set both ceilings against Tier 1 capital. The circular
+    sets them against net worth as on March 31 of the previous year, which is
+    a different and usually smaller number, so the earlier version overstated
+    the bank's headroom.
+  base_rule: >-
+    net worth as on March 31 of the previous year, as defined in para 2.3.3:
+    paid-up capital plus free reserves including share premium, plus the
+    investment fluctuation reserve and any credit balance in profit and loss,
+    excluding revaluation reserves, accumulated losses and intangible assets.
+    No general or specific provisions are included.
+  excluded_from_both: >-
+    Para 2.3.4 excludes, among others, investments in the bank's own
+    subsidiaries and sponsored RRBs, holdings in financial infrastructure
+    bodies such as NSDL and CDSL, Tier I and Tier II instruments of other
+    banks, certificates of deposit, preference shares, non-convertible
+    debentures and bonds, units of debt-only mutual funds, and shares taken on
+    conversion of debt under CDR. This engine tests the ceilings; it does not
+    classify the bank's book against that list.
   limits:
     - id: rbi_aggregate_solo
       name: Aggregate capital market exposure, bank alone
       pct: 40
-      base: tier1_solo_cr
+      base: net_worth_prev_march_cr
       used: aggregate_cme_solo_cr
+      clause: "2.3.2.2 (A)"
+      covers: >-
+        every form of capital market exposure, fund-based and non-fund-based,
+        taken together
     - id: rbi_aggregate_consolidated
       name: Aggregate capital market exposure, consolidated
       pct: 40
-      base: tier1_consolidated_cr
+      base: net_worth_prev_march_consolidated_cr
       used: aggregate_cme_consolidated_cr
+      clause: "2.3.2.2 (B)"
+      covers: the same exposure measured across the consolidated group
     - id: rbi_direct_solo
       name: Direct capital market exposure, bank alone
       pct: 20
-      base: tier1_solo_cr
+      base: net_worth_prev_march_cr
       used: direct_cme_solo_cr
+      clause: "2.3.2.2 (A), within the 40 per cent ceiling"
+      covers: >-
+        direct investment in shares, convertible bonds and debentures, units
+        of equity-oriented mutual funds, and all exposures to Venture Capital
+        Funds, registered and unregistered
 
 internal:
   source: >-
-    The bank's own limits. The two investee limits come from the UC2 problem
-    statement. The aggregate limit is an example and is SIMULATED.
+    The bank's own limits, which the circular allows to be tighter than the
+    regulator's (para 2.3.2.3). The two investee limits come from the UC2
+    problem statement. The aggregate ceiling is an example and is SIMULATED.
   limits:
     - id: internal_aggregate
       name: Internal ceiling on aggregate capital market exposure
       pct: 12
-      base: tier1_solo_cr
+      base: net_worth_prev_march_cr
       used: aggregate_cme_solo_cr
       simulated: true
     - id: internal_group

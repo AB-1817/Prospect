@@ -1,14 +1,76 @@
-# SIMULATED. These are round example figures, not AU Small Finance Bank's.
+# The bank's side of the exposure test. Part published, part invented, and
+# every figure says which it is.
 #
-# To use authorised figures, put a file with the same keys at
+# The capital figures are AU Small Finance Bank's own published numbers at the
+# date the RBI ceiling is measured on. What the bank has already put into the
+# capital market is not public, so those figures are SIMULATED and marked.
+#
+# To use authorised figures throughout, put a file with the same keys at
 # storage/bank_position.yaml, which git ignores, and set simulated: false.
 
+#: True while any figure below is invented. The screens and the outputs carry
+#: this through to the reader.
 simulated: true
-label: "SIMULATED example bank, not AU Small Finance Bank's position"
+label: >-
+  AU Small Finance Bank's published capital at 31 March 2026, with SIMULATED
+  exposure utilisation
 as_of: "2026-03-31"
-tier1_solo_cr: 10000
-tier1_consolidated_cr: 10400
+
+# -- the base the RBI ceilings are measured against -----------------------
+#
+# Net worth as on March 31 of the previous year. AU does not publish a line
+# called "net worth" at that date in the disclosure read, so this is the
+# conservative lower bound of it: share capital with premium plus retained
+# earnings, leaving out every other reserve. The true figure is higher, which
+# makes the ceiling computed from this one too small rather than too large --
+# the safe direction for a limit.
+net_worth_prev_march_cr: 14616.53
+#: Not published in the source read. A limit measured against it is not
+#: tested rather than guessed.
+net_worth_prev_march_consolidated_cr: null
+
+# -- what the bank has already used, all SIMULATED ------------------------
 aggregate_cme_solo_cr: 900
 aggregate_cme_consolidated_cr: 950
 direct_cme_solo_cr: 300
 group_exposure_cr: 15
+
+provenance:
+  net_worth_prev_march_cr:
+    basis: lower_bound_from_published
+    as_on: "2026-03-31"
+    source: >-
+      AU Small Finance Bank, Pillar 3 Disclosures at March 31, 2026,
+      Table DF-11 (Composition of Capital), rows 1 and 2
+    url: "https://www.au.bank.in/pdfs/regulatory-disclosures/2025-2026/PILLAR-3-Disclosures-at_March-31-2026.pdf"
+    working: >-
+      6,288.61 common share capital plus share premium (row 1) + 8,327.92
+      retained earnings (row 2) = 14,616.53. Row 3, accumulated other
+      comprehensive income and other reserves, is 4,984.85 and is left out
+      because RBI's definition of net worth excludes revaluation reserves and
+      the disclosure does not separate them. Net worth therefore lies between
+      14,616.53 and 19,601.28 crore; the lower bound is used.
+    upper_bound_cr: 19601.28
+    note: >-
+      For reference, the same disclosure states Tier 1 capital of 19,590.83
+      crore and total capital of 21,708.57 crore at that date. Neither is the
+      base the circular names, and neither is used here.
+  net_worth_prev_march_consolidated_cr:
+    basis: not_published
+    source: >-
+      Not found in the Pillar 3 disclosure read. The consolidated ceiling is
+      reported as not tested until someone enters it.
+  aggregate_cme_solo_cr:
+    basis: simulated
+    source: "An example figure. The bank's capital market book is not public."
+  aggregate_cme_consolidated_cr:
+    basis: simulated
+    source: "An example figure. The bank's capital market book is not public."
+  direct_cme_solo_cr:
+    basis: simulated
+    source: "An example figure. The bank's direct equity book is not public."
+  group_exposure_cr:
+    basis: simulated
+    source: >-
+      An example figure. Exposure to this issuer's group is an internal
+      number and is not public.

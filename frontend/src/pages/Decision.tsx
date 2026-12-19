@@ -21,6 +21,17 @@ import { Button, Card, Empty, ErrorNote, Spinner } from "../components/primitive
 
 const input = "rounded border border-slate-300 px-2 py-1 text-xs";
 
+/** How a figure was arrived at, in words a reader does not have to decode. */
+const BASIS: Record<string, string> = {
+  published: "published figures",
+  lower_bound_from_published: "a conservative bound on published figures",
+  simulated: "SIMULATED figures",
+  not_published: "a figure nobody has published",
+  unstated: "figures of unstated origin",
+};
+
+const basis = (key: string) => BASIS[key] ?? key.replace(/_/g, " ");
+
 /** Load on mount and on demand, keeping the error beside the panel it broke. */
 function useLoad<T>(path: string) {
   const [data, setData] = useState<T | null>(null);
@@ -206,9 +217,11 @@ function Exposure({ runId }: { runId: string }) {
         <>
           {data.simulated && (
             <p className="bg-amber-50 px-4 py-2 text-[11px] text-amber-900">
-              <strong>Simulated bank position.</strong> These are round illustrative
-              figures, not AU Small Finance Bank&rsquo;s books. Do not use this result
-              for a real bid.
+              <strong>Partly simulated.</strong> {data.position_label || "The bank position"}
+              {data.position_as_of && ` (as at ${data.position_as_of})`}. What the bank has
+              already put into the capital market is not public and is invented here; the
+              capital it is measured against is published and cited below. Do not use this
+              result for a real bid.
             </p>
           )}
           <p className={`px-4 py-3 text-sm font-semibold ${
@@ -243,9 +256,17 @@ function Exposure({ runId }: { runId: string }) {
                     <td className="px-4 py-2">
                       <span className="text-ink">{l.name}</span>
                       <span className="block text-[11px] text-slate-500">
-                        {l.kind === "regulatory" ? "RBI" : "Bank policy"}
-                        {l.simulated && ", simulated"} &middot; {l.formula}
+                        {l.kind === "regulatory"
+                          ? `RBI${l.clause ? ` ${l.clause}` : ""}`
+                          : "Bank policy"}{" "}
+                        &middot; {l.formula}
+                        {l.bases.length > 0 && ` · from ${l.bases.map(basis).join(" + ")}`}
                       </span>
+                      {l.why_not_tested && (
+                        <span className="block text-[11px] text-assumed">
+                          {l.why_not_tested}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-2 text-right">{crore(l.ceiling)}</td>
                     <td className="px-4 py-2 text-right">{crore(l.used)}</td>
@@ -258,12 +279,30 @@ function Exposure({ runId }: { runId: string }) {
               </tbody>
             </table>
           </div>
-          {!data.regulation_confirmed && (
-            <p className="border-t border-slate-150 px-4 py-2 text-[11px] text-assumed">
-              The RBI percentages have not been checked against the RBI text itself.
-              Compliance must confirm them before use.
-            </p>
-          )}
+          <div className="border-t border-slate-150 px-4 py-2 text-[11px]">
+            {data.regulation_confirmed ? (
+              <p className="text-slate-600">
+                <span className="text-calculated">Checked against the circular</span>
+                {data.confirmed_on && ` on ${data.confirmed_on}`}: {data.citation.title},{" "}
+                {data.citation.reference}
+                {data.citation.dated && ` (${data.citation.dated})`}
+                {data.citation.paragraphs && `, ${data.citation.paragraphs}`}.{" "}
+                {data.base_rule && `The base is ${data.base_rule}`}
+              </p>
+            ) : (
+              <p className="text-assumed">
+                The RBI percentages have not been checked against the RBI text itself.
+                Compliance must confirm them before use.
+              </p>
+            )}
+            {Object.entries(data.position_provenance ?? {})
+              .filter(([, p]) => p.working)
+              .map(([key, p]) => (
+                <p key={key} className="mt-1 text-slate-500">
+                  <span className="font-mono">{key}</span>: {p.working}
+                </p>
+              ))}
+          </div>
         </>
       )}
     </Panel>

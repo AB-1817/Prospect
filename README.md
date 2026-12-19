@@ -459,19 +459,37 @@ Stated here rather than in a footnote, because a figure that looks like the
 bank's own position and is not would be the most damaging thing in this
 repository.
 
-**The bank's capital position is invented.** `data/bank_position.yaml` holds
-round illustrative numbers — a Tier 1 of ₹10,000 Cr and so on — and every
-screen and output that uses them says so. They are there to exercise the
-exposure engine, not to describe AU Small Finance Bank. An authorised position
-can be placed at `storage/bank_position.yaml`, which git ignores, and is used
-in preference. The capital market exposure slide in the supplied package is
-read for what it actually states and is marked with its own "as on" date.
+**The bank's capital is published; what it has already invested is invented.**
+`data/bank_position.yaml` is now split, and every figure carries its basis:
 
-**The RBI percentages are from secondary summaries.** The 40% aggregate and
-20% direct ceilings in `data/exposure_limits.yaml` are marked
-`confirmed_against_primary_text: false`, and the screen says so under the
-table. Compliance must check them against the Master Circular before anyone
-relies on a headroom figure.
+- The base the RBI ceilings are measured against comes from AU Small Finance
+  Bank's own *Pillar 3 Disclosures at March 31, 2026*, Table DF-11: share
+  capital with premium ₹6,288.61 Cr plus retained earnings ₹8,327.92 Cr =
+  **₹14,616.53 Cr**. That is the conservative *lower bound* of RBI net worth:
+  other reserves of ₹4,984.85 Cr are left out because RBI excludes revaluation
+  reserves and the disclosure does not separate them. True net worth is
+  between ₹14,616.53 Cr and ₹19,601.28 Cr, and using the lower bound makes the
+  ceiling too small rather than too large — the safe direction for a limit.
+- **Consolidated net worth is not published** in that disclosure, so the
+  consolidated ceiling reports as *not tested* rather than being guessed.
+- **What the bank has already put into the capital market is SIMULATED** — it
+  is not public — and so is the group exposure. Each is labelled `simulated`
+  in the file, on the screen, and in the outputs.
+
+An authorised position can be placed at `storage/bank_position.yaml`, which
+git ignores, and is used in preference. Every limit on the screen names which
+kind of figure it rests on, so a limit resting on an invented number cannot be
+mistaken for one resting on a published one.
+
+**The RBI percentages were confirmed against the circular, and confirming
+them found a bug.** `data/exposure_limits.yaml` now cites Master Circular –
+Exposure Norms, RBI/2015-16/70 DBOD.No.Dir.BC.12/13.03.00/2015-16, 1 July
+2015, paras 2.3.2.2 (A) and (B). The 40% and 20% figures were right; the base
+was not. An earlier version measured both against **Tier 1 capital**. The
+circular measures them against **net worth as on March 31 of the previous
+year** (defined at 2.3.3), which is a different and usually smaller number —
+so the earlier version overstated the bank's headroom. A compliance officer
+should still read the clause themselves, but the file now names it.
 
 **The internal limits are ours, not the bank's.** A 12% internal ceiling and a
 ₹50 Cr group cap are marked `simulated: true`. They are kept in a separate

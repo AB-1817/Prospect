@@ -443,9 +443,26 @@ export interface Capacity {
     headroom: string | null;
     status: "within" | "breach" | "not tested";
     simulated: boolean;
+    clause: string;
+    covers: string;
+    /** published, lower_bound_from_published, simulated, not_published … */
+    bases: string[];
+    why_not_tested: string;
   }>;
   simulated: boolean;
+  position_label: string;
+  position_as_of: string | null;
+  position_provenance: Record<string, { basis: string; source: string; working: string }>;
   regulation_confirmed: boolean;
+  confirmed_on: string | null;
+  base_rule: string;
+  citation: {
+    title?: string;
+    reference?: string;
+    dated?: string;
+    paragraphs?: string;
+    url?: string;
+  };
 }
 
 export interface RiskFlag {
