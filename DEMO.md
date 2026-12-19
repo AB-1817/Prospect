@@ -15,7 +15,8 @@ what it is running against.
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest backend/tests -q           # 463 passed
+python -m backend.preflight                 # nothing to stop a release
+python -m pytest backend/tests -q           # 560 passed
 python -m backend.ocr_pass                  # reads the 3 scans, ~6 min, once
 python -m backend.demo --fresh              # a complete run, ~90 seconds
 uvicorn backend.main:app --port 8000
@@ -116,6 +117,16 @@ values, field withheld from every output until a person chooses and types why.
 > "And a resolved conflict does not stay resolved if the evidence moves. A new
 > reading reopens it, and the earlier decision is superseded rather than
 > deleted."
+
+## 3b · Why these pages — 1 minute
+
+On **Extraction**, open **Why these pages** under any field: the pages the
+router ranked, which of them the model was actually shown, the keywords that
+ranked them, and the dated columns the gate would use on each page.
+
+> "When a field comes back empty, the first question is whether the model was
+> ever shown the page. This answers it without re-reading the document — and
+> it stores nothing, because a preview must not become a reading."
 
 ## 4 · Calculations — 2 minutes
 
@@ -228,13 +239,19 @@ Three things, in this order.
 2. Scroll to **Measured accuracy** — the live figures, from
    `python -m backend.evaluate --live`:
 
-   > "Forty-six fields, read live. Twenty-two correct and accepted. Ten wrong
+   > "Forty-six fields, read live. Twenty-nine correct and accepted. Ten wrong
    > readings stopped, including the model offering ₹727.57 Mn and the June
-   > quarter's loss where FY2026 was asked for. Nine **correct** readings
-   > refused by checks of ours that are too strict — that is our defect, and
-   > it costs coverage, not correctness. And separately, with no model at all:
-   > eighty-three wrong neighbouring figures offered to the gate, none
-   > accepted."
+   > quarter's loss where FY2026 was asked for. Three **correct** readings
+   > still refused by checks of ours — our defect, and it costs coverage, not
+   > correctness. And separately, with no model at all: eighty-three wrong
+   > neighbouring figures offered to the gate, none accepted."
+
+   Then the breakdown underneath:
+
+   > "Every miss says which stage lost it. Six are the model reading another
+   > year's column — refusing those is the entire point. None is the router:
+   > measured on its own, with no model involved, the page holding the answer
+   > is among the six a field is shown, for every annotated field."
 
    Add the caveat before anyone asks for it: one issuer, and the prompt was
    tuned while looking at this prospectus.
