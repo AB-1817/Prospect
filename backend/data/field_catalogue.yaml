@@ -32,6 +32,7 @@ fields:
 
   # ---------------------------------------------------------------- issuer
   - key: issuer_name
+    locate: ["corporate identity number", "registered office", "red herring prospectus"]
     label: Issuer legal name
     group: issuer
     type: text
@@ -41,6 +42,7 @@ fields:
     hint: The full legal name of the company making the offer, as on the cover.
 
   - key: issue_type
+    locate: ["book built offer", "red herring prospectus", "please read section 32"]
     label: Issue type
     group: issuer
     type: text

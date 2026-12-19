@@ -461,9 +461,46 @@ def _header_band(rows, index: int):
 
 
 def _column_of(rows, index: int, cell: Word) -> tuple[_Column | None, str, list[_Column]]:
+    columns, why = _columns_above(rows, index)
+    if not columns:
+        return None, why, []
+    seen = [c.period for c in columns]
+    x = (cell.x0 + cell.x1) / 2
+    order = sorted(columns, key=lambda c: abs(c.x - x))
+    best = order[0]
+    if abs(best.x - x) > MAX_COLUMN_OFFSET:
+        return None, (f"{cell.text} does not sit under any dated column "
+                      f"heading"), []
+    if len(order) > 1 and abs(order[1].x - x) - abs(best.x - x) < MIN_MARGIN:
+        return None, (f"{cell.text} sits between the {best.period} and "
+                      f"{order[1].period} columns"), []
+    if seen.count(best.period) > 1:
+        return None, (f"two columns read as {best.period}, so the heading does "
+                      f"not settle which one this figure is in"), []
+    return best, "", columns
+
+
+def columns_on(page: Page) -> list[_Column]:
+    """The dated columns of the first table on a page, left to right.
+
+    The gate works this out to place a figure. Telling the reader the same
+    thing, from the same headings, is how the prompt and the gate come to
+    agree about which column is which: the reader is no longer guessing at a
+    heading split over three lines.
+    """
+    rows = _rows(page)
+    for index in range(len(rows)):
+        columns, _ = _columns_above(rows, index)
+        if len(columns) >= 2:
+            return sorted(columns, key=lambda c: c.x)
+    return []
+
+
+def _columns_above(rows, index: int) -> tuple[list[_Column], str]:
+    """Every dated column heading governing the row at `index`."""
     band, dates = _header_band(rows, index)
     if not dates:
-        return None, "no dated column headings were found above this row", []
+        return [], "no dated column headings were found above this row"
 
     dates.sort(key=lambda d: d[1].x0)
     words = [w for _, w, _, _ in dates]
@@ -521,20 +558,7 @@ def _column_of(rows, index: int, cell: Word) -> tuple[_Column | None, str, list[
                 bases[i] if bases else None)
         for i in range(len(dates))
     ]
-    seen = [c.period for c in columns]
-    x = (cell.x0 + cell.x1) / 2
-    order = sorted(columns, key=lambda c: abs(c.x - x))
-    best = order[0]
-    if abs(best.x - x) > MAX_COLUMN_OFFSET:
-        return None, (f"{cell.text} does not sit under any dated column "
-                      f"heading"), []
-    if len(order) > 1 and abs(order[1].x - x) - abs(best.x - x) < MIN_MARGIN:
-        return None, (f"{cell.text} sits between the {best.period} and "
-                      f"{order[1].period} columns"), []
-    if seen.count(best.period) > 1:
-        return None, (f"two columns read as {best.period}, so the heading does "
-                      f"not settle which one this figure is in"), []
-    return best, "", columns
+    return columns, ""
 
 
 def _sub_column(rows, index: int, cell: Word, column: _Column,

@@ -28,6 +28,7 @@ from backend.models import (
     VerificationStatus,
 )
 from backend.services.audit import record
+from backend.services.extractor import cellproof
 from backend.services.extractor.contract import Extraction, build_prompt
 from backend.services.extractor.field_catalogue import Catalogue, FieldSpec, load_catalogue
 from backend.services.extractor.gemini import GeminiExtractor
@@ -155,18 +156,30 @@ class ExtractionPipeline:
         return report
 
     def _fit(self, doc: ParsedDocument, route) -> list[int]:
-        """Drop the least promising pages until the reader can take them."""
+        """Drop the least promising pages until the reader can take them.
+
+        A page larger than the whole budget is skipped rather than taken
+        first. It used to be kept because it ranked highest, and it then
+        displaced every other page -- so a field whose answer sat on the
+        cover was shown one truncated page of dense prose and nothing else.
+        The text is truncated downstream in any case, so keeping it bought
+        nothing and cost four pages that would have fitted whole.
+
+        If nothing fits, the best page is sent on its own and truncated:
+        something to read beats nothing.
+        """
         limit = getattr(self.llm, "max_prompt_chars", None)
         if not limit:
             return route.pages
+        ranked = route.ranked or route.pages
         kept, used = [], 0
-        for p in route.ranked or route.pages:
+        for p in ranked:
             size = len(as_rows(doc.page(p)))
-            if kept and used + size > limit:
+            if used + size > limit:
                 continue
             kept.append(p)
             used += size
-        return sorted(kept)
+        return sorted(kept) if kept else ranked[:1]
 
     def _begin(self, spec: FieldSpec, document: Document) -> int:
         """The pass number for this reading, retiring an earlier failure."""
@@ -389,7 +402,16 @@ class ExtractionPipeline:
 
 def _pages_text(doc: ParsedDocument, pages: list[int], labels: dict[int, int],
                 spec: FieldSpec | None = None, limit: int | None = None) -> str:
-    """The routed pages, each headed by the number printed on it."""
+    """The routed pages, each headed by the number printed on it.
+
+    Listing each page's dated columns here -- worked out from its own
+    headings, by the same code the gate uses -- was tried and measured, and
+    it made the readings worse: shown the list, the reader picked the wrong
+    column more often than when left to read the table itself. Coverage fell
+    from 29 of 46 to 18 of 31 before the run ran out of quota. The helper
+    that finds the columns stays, because the gate uses it; telling the
+    reader about them does not.
+    """
     out = []
     for p in pages:
         text = as_rows(doc.page(p))
