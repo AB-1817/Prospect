@@ -584,3 +584,122 @@ export interface Evaluation {
     }>;
   };
 }
+
+/* --------------------------------------------------- IPO Research (optional)
+ *
+ * The research subsystem is a separate, optional feature behind the
+ * RAG_ENABLED flag. Its types live here rather than beside it so the screen
+ * imports from one place like every other screen, but nothing above depends
+ * on anything below: with the flag off, `ResearchStatus.enabled` is false and
+ * the screen says so.
+ */
+
+export interface ResearchCitation {
+  chunk_id: string;
+  document_id: number;
+  doc_id: string;
+  file_name: string;
+  doc_type: string;
+  version_label: string | null;
+  page: number;
+  pdf_page: number;
+  section: string;
+  table_id: string | null;
+  row_label: string;
+  confidentiality: string;
+  is_scanned: boolean;
+  ocr_confidence: number | null;
+}
+
+export interface ResearchEvidence {
+  chunk_id: string;
+  text: string;
+  score: number;
+  ranks: Record<string, number>;
+  retriever_scores: Record<string, number>;
+  citation: ResearchCitation;
+}
+
+export interface ResearchAnswer {
+  question: string;
+  /** evidence | synthesis | abstained */
+  mode: string;
+  state: string;
+  answer: string;
+  citations: ResearchCitation[];
+  evidence: ResearchEvidence[];
+  grounding: {
+    claims: Array<{
+      sentence: string;
+      supported: boolean;
+      reason: string;
+      unsupported_figures: string[];
+    }>;
+    supported: number;
+    unsupported: number;
+    faithfulness: number | null;
+  } | null;
+  removed_sentences: string[];
+  conflicts: Array<{ documents: string[]; note: string }>;
+  retrieval: {
+    plan: {
+      original: string;
+      intent: string;
+      route: string;
+      periods: string[];
+      expansions: string[];
+      prefer_doc_types: string[];
+      notes: string[];
+    };
+    selected: ResearchEvidence[];
+    considered: number;
+    stages: Record<string, number | string>;
+    timings_ms: Record<string, number>;
+    withheld: Record<string, number>;
+    dense: string;
+    context_words: number;
+  } | null;
+  model: string | null;
+  timings_ms: Record<string, number>;
+  warnings: string[];
+  /** Present when the question belongs to the verified store or the engine. */
+  deferred_to?: {
+    route: string;
+    where: string;
+    why: string;
+    screens: string[];
+  };
+}
+
+export type ResearchStatus =
+  | { enabled: false; reason: string }
+  | {
+      enabled: true;
+      index: {
+        case_id: string;
+        index_version: string;
+        corpus_fingerprint: string;
+        chunks: number;
+        documents: Array<{
+          document_id: number;
+          file_name: string;
+          doc_type: string;
+          confidentiality: string;
+          pages: number;
+          chunks: number;
+        }>;
+        documents_skipped: Array<{ file_name: string; reason: string }>;
+        dense: string;
+        dense_vectors: number;
+        built_at: number;
+        build_seconds: number;
+      };
+      visible_to_you: number;
+      withheld_from_you: Record<string, number>;
+      config: {
+        index_version: string;
+        dense_enabled: boolean;
+        final_k: number;
+        context_word_budget: number;
+      };
+    };

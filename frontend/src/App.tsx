@@ -19,7 +19,14 @@ import { Policy } from "./pages/Policy";
 import { Outputs } from "./pages/Outputs";
 import { Audit } from "./pages/Audit";
 import { Scorecard } from "./pages/Scorecard";
+import { Research } from "./pages/Research";
 
+/**
+ * The appraisal is a numbered sequence. `aside` marks a screen that is not a
+ * step in it: IPO Research is an optional feature behind a server flag, it
+ * produces no figure that any output depends on, and numbering it 10 would
+ * imply the appraisal runs through it. It does not.
+ */
 const SCREENS = [
   { to: "documents", label: "Documents" },
   { to: "extraction", label: "Extraction" },
@@ -30,6 +37,7 @@ const SCREENS = [
   { to: "outputs", label: "Outputs" },
   { to: "audit", label: "Audit" },
   { to: "scorecard", label: "Scorecard" },
+  { to: "research", label: "IPO Research", aside: true },
 ];
 
 export default function App() {
@@ -184,9 +192,19 @@ function Workspace() {
       <nav className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
         <ol className="mx-auto flex max-w-[1500px] gap-1 overflow-x-auto px-6">
           {SCREENS.map((screen, index) => (
-            <li key={screen.to}>
+            <li
+              key={screen.to}
+              className={
+                screen.aside ? "ml-3 border-l border-slate-200 pl-3" : undefined
+              }
+            >
               <NavLink
                 to={screen.to}
+                title={
+                  screen.aside
+                    ? "An optional feature, not a step in the appraisal"
+                    : undefined
+                }
                 className={({ isActive }) =>
                   `inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-xs font-medium transition ${
                     isActive
@@ -196,7 +214,7 @@ function Workspace() {
                 }
               >
                 <span className="font-mono text-[10px] text-slate-400">
-                  {index + 1}
+                  {screen.aside ? "\u00b7" : index + 1}
                 </span>
                 {screen.label}
                 <Badge screen={screen.to} summary={summary} />
@@ -238,6 +256,7 @@ function Workspace() {
           />
           <Route path="audit" element={<Audit runId={runId} />} />
           <Route path="scorecard" element={<Scorecard runId={runId} />} />
+          <Route path="research" element={<Research runId={runId} />} />
         </Routes>
       </main>
     </div>

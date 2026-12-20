@@ -25,6 +25,7 @@ from backend.routers import (
     extraction,
     insight,
     outputs,
+    rag,
     review,
     runs,
 )
@@ -72,8 +73,12 @@ app.add_middleware(
 # Signing in is the only call a stranger may make. Every other router asks for
 # a session before any of its own code runs.
 app.include_router(auth_router.router)
+# `rag` is the IPO Research subsystem. Its routes are mounted like every
+# other router's -- behind a session -- and refuse with 503 unless
+# RAG_ENABLED is set, so an installation that has not turned it on is
+# unaffected by its presence.
 for module in (runs, documents, extraction, review, analysis, insight,
-               outputs, audit_router):
+               outputs, audit_router, rag):
     app.include_router(module.router, dependencies=[Depends(caller)])
 
 
