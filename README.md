@@ -16,6 +16,21 @@ ships empty, on purpose.
 
 ---
 
+## Try it
+
+Live at **https://prospect-nine-phi.vercel.app/** — the three role cards on
+the door are the three permission boundaries the system enforces, picked
+without a password because this installation is a prototype in front of
+reviewers, not a public service. Any role will walk the whole workflow; the
+Approver sees the release gate.
+
+The deployment runs the same code as this repository, against the same
+pipeline and the same verification gate. The free-tier backend sleeps after
+fifteen quiet minutes, so the first click after idle takes about half a minute
+to come back.
+
+---
+
 ## The rules
 
 These are structural, not aspirational. Each is enforced by code, and there is
