@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Prospect architecture</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --canvas:  #F3F0EE;
+    --paper:   #FFFFFF;
+    --ink:     #1C1B19;
+    --granite: #56544E;
+    --taupe:   #8C8880;
+    --line:    #E3DED8;
+
+    --ai:      #B06A24;
+    --ai-bg:   #FCF3E9;
+    --ai-line: #E8CFAE;
+
+    --gate:    #1C1B19;
+
+    --stop:    #A63D23;
+    --stop-bg: #FBEEEA;
+    --stop-ln: #EFCFC4;
+
+    --calc:    #2D6A46;
+    --calc-bg: #EBF4EE;
+    --calc-ln: #CBE2D3;
+
+    --human:   #6B4A8C;
+    --hum-bg:  #F3EEF8;
+    --hum-ln:  #DDD0EA;
+
+    --out:     #2B5F7E;
+    --out-bg:  #EAF2F7;
+    --out-ln:  #CCDFEA;
+
+    --src:     #3F5A82;
+    --src-bg:  #EEF1F6;
+    --src-ln:  #D6DDE8;
+  }
+
+  body {
+    width: 1680px;
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif;
+    font-feature-settings: "kern" 1;
+    -webkit-font-smoothing: antialiased;
+    padding: 34px 32px 28px;
+  }
+
+  /* ── masthead ───────────────────────────────────────────── */
+  .masthead { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 20px; }
+  .rule { width: 5px; align-self: stretch; background: var(--ai); border-radius: 3px; }
+  h1 { font-size: 27px; font-weight: 700; letter-spacing: -0.4px; line-height: 1.1; }
+  .standfirst { margin-top: 7px; font-size: 13.5px; color: var(--granite); line-height: 1.5; max-width: 1180px; }
+  .standfirst b { color: var(--ink); font-weight: 650; }
+
+  /* ── grid skeleton ──────────────────────────────────────── */
+  .band { display: flex; align-items: stretch; gap: 0; margin-bottom: 16px; }
+
+  .region {
+    border-radius: 13px;
+    padding: 13px 13px 12px;
+    display: flex;
+    flex-direction: column;
+  }
+  .region.src   { background: var(--src-bg);  border: 1px solid var(--src-ln); }
+  .region.ai    { background: var(--ai-bg);   border: 1.5px dashed var(--ai-line); }
+  .region.stop  { background: var(--stop-bg); border: 1px solid var(--stop-ln); }
+  .region.calc  { background: var(--calc-bg); border: 1px solid var(--calc-ln); }
+  .region.human { background: var(--hum-bg);  border: 1px solid var(--hum-ln); }
+  .region.out   { background: var(--out-bg);  border: 1px solid var(--out-ln); }
+  .region.gate  { background: var(--paper);   border: 2.5px solid var(--gate); box-shadow: 0 3px 14px rgba(28,27,25,.13); }
+
+  .tag {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 10px; font-weight: 800; letter-spacing: .11em; text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .tag i { width: 9px; height: 9px; border-radius: 2.5px; display: block; flex: none; }
+  .src   .tag { color: var(--src);   } .src   .tag i { background: var(--src);   }
+  .ai    .tag { color: var(--ai);    } .ai    .tag i { background: var(--ai);    }
+  .stop  .tag { color: var(--stop);  } .stop  .tag i { background: var(--stop);  }
+  .calc  .tag { color: var(--calc);  } .calc  .tag i { background: var(--calc);  }
+  .human .tag { color: var(--human); } .human .tag i { background: var(--human); }
+  .out   .tag { color: var(--out);   } .out   .tag i { background: var(--out);   }
+  .gate  .tag { color: var(--gate);  } .gate  .tag i { background: var(--gate);  }
+  .tag u { text-decoration: none; margin-left: auto; font-weight: 700; letter-spacing: .04em;
+           font-size: 9px; opacity: .72; text-transform: none; }
+
+  /* ── cards ──────────────────────────────────────────────── */
+  .card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 8px 10px 9px;
+    margin-bottom: 7px;
+  }
+  .card:last-child { margin-bottom: 0; }
+  .card h4 { font-size: 12.5px; font-weight: 680; letter-spacing: -0.1px; line-height: 1.25; }
+  .card p  { font-size: 10.7px; color: var(--granite); line-height: 1.46; margin-top: 3px; }
+  .card p em { font-style: normal; color: var(--ink); font-weight: 620; }
+  .card.ghost { background: transparent; border-style: dashed; border-color: #C9C3BA; }
+  .card.hard  { border-color: var(--gate); border-width: 1.5px; }
+  .card.warn  { border-color: var(--stop-ln); background: #FEF8F6; }
+
+  .chip {
+    display: inline-block; margin-top: 6px; padding: 2.5px 7px;
+    border-radius: 999px; font-size: 9.5px; font-weight: 750; letter-spacing: .03em;
+  }
+  .chip.k { background: #EDEAE5; color: #45423C; }
+  .chip.g { background: #E4F0E8; color: var(--calc); }
+  .chip.r { background: #F8E4DD; color: var(--stop); }
+  .chip.a { background: #F8EAD8; color: var(--ai); }
+
+  .foot {
+    margin-top: 9px; padding-top: 8px; border-top: 1px dashed #CFC9C1;
+    font-size: 10.2px; color: var(--granite); line-height: 1.48;
+  }
+  .foot b { color: var(--ink); font-weight: 670; }
+
+  /* ── connectors ─────────────────────────────────────────── */
+  .arrow { flex: none; width: 46px; display: flex; flex-direction: column;
+           align-items: center; justify-content: center; gap: 4px; }
+  .arrow .ln { width: 100%; height: 0; border-top: 2px solid #8E8880; position: relative; }
+  .arrow .ln::after { content: ""; position: absolute; right: -1px; top: -5px;
+      border-left: 9px solid #8E8880; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+  .arrow .ln.red { border-top-color: var(--stop); border-top-style: dashed; }
+  .arrow .ln.red::after { border-left-color: var(--stop); }
+  .arrow small { font-size: 8.8px; color: var(--taupe); font-weight: 650; letter-spacing: .02em; text-align: center; line-height: 1.2; }
+  .arrow small.red { color: var(--stop); }
+
+  /* ── audit bar ──────────────────────────────────────────── */
+  .audit {
+    display: flex; align-items: center; gap: 16px;
+    background: #ECE8E2; border: 1px solid #DAD4CB; border-radius: 13px;
+    padding: 11px 15px; margin-bottom: 16px;
+  }
+  .audit .lbl { font-size: 10px; font-weight: 800; letter-spacing: .11em; color: #514E48;
+                text-transform: uppercase; white-space: nowrap; display: flex; align-items: center; gap: 7px; }
+  .audit .lbl i { width: 9px; height: 9px; border-radius: 2.5px; background: #514E48; display: block; }
+  .audit p { font-size: 10.9px; color: var(--granite); line-height: 1.45; }
+  .audit p b { color: var(--ink); font-weight: 670; }
+
+  /* ── legend ─────────────────────────────────────────────── */
+  .legend {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px;
+    border-top: 1px solid #DDD7CF; padding-top: 13px;
+    font-size: 10.3px; color: var(--granite);
+  }
+  .legend span { display: flex; align-items: center; gap: 7px; }
+  .k-line { width: 30px; height: 0; border-top: 2px solid #8E8880; position: relative; }
+  .k-line::after { content: ""; position: absolute; right: -1px; top: -4px;
+      border-left: 8px solid #8E8880; border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
+  .k-red { width: 30px; height: 0; border-top: 2px dashed var(--stop); position: relative; }
+  .k-red::after { content: ""; position: absolute; right: -1px; top: -4px;
+      border-left: 8px solid var(--stop); border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
+  .k-ai   { width: 26px; height: 15px; border: 1.5px dashed var(--ai-line); background: var(--ai-bg); border-radius: 5px; }
+  .k-gate { width: 26px; height: 15px; border: 2.5px solid var(--gate); background: #fff; border-radius: 5px; }
+  .k-ghost{ width: 26px; height: 15px; border: 1.5px dashed #C9C3BA; border-radius: 5px; }
+  .legend .say { margin-left: auto; font-size: 10.3px; color: var(--ink); font-weight: 650; }
+
+  /* ── band-to-band connector ─────────────────────────────── */
+  .down { display: flex; align-items: center; gap: 12px; margin: -4px 0 14px; padding-left: 760px; }
+  .down .stem { width: 0; height: 22px; border-left: 2px solid #8E8880; position: relative; }
+  .down .stem::after { content: ""; position: absolute; left: -6px; bottom: -1px;
+      border-top: 9px solid #8E8880; border-left: 5px solid transparent; border-right: 5px solid transparent; }
+  .down em { font-style: normal; font-size: 10.2px; font-weight: 700; color: #6E675F; letter-spacing: .02em; }
+  .down em b { color: var(--ink); font-weight: 750; }
+</style>
+
+<div class="masthead">
+  <div class="rule"></div>
+  <div>
+    <h1>Prospect architecture</h1>
+    <p class="standfirst">
+      A model reads pages and proposes values. <b>Deterministic code verifies and calculates. A person decides.</b>
+      No figure reaches an output without the document, the page and the sentence it came from — and the gate
+      that proves it is a barrier in the pipeline, not a review step that can be waived.
+      The IC Note's Recommendation section ships empty, on purpose.
+    </p>
+  </div>
+</div>
+
+<!-- ───────────────── BAND 1 ───────────────── -->
+<div class="band">
+
+  <div class="region src" style="width:286px">
+    <div class="tag"><i></i>Sources · the case package</div>
+    <div class="card">
+      <h4>Prospectus (RHP)</h4>
+      <p>554 pages, typeset. The authoritative tier.</p>
+    </div>
+    <div class="card">
+      <h4>Exchange &amp; price-band filings</h4>
+      <p>Issue information, and two newspaper advertisements that are <em>scans</em>.</p>
+    </div>
+    <div class="card">
+      <h4>Anchor intimation · rating rationale</h4>
+      <p>Allocation, lock-in, and the credit view.</p>
+    </div>
+    <div class="card warn">
+      <h4>Investment policy extract</h4>
+      <p>13 scanned pages. <em>Confidential</em> — never uploaded to a remote reader.</p>
+    </div>
+    <div class="foot">
+      Registered with a <b>SHA-256</b> checksum, classified, and dated.
+      A document published after the decision date takes <b>no part</b> in the appraisal.
+    </div>
+  </div>
+
+  <div class="arrow"><small>registry</small><div class="ln"></div></div>
+
+  <div class="region ai" style="width:368px">
+    <div class="tag"><i></i>Reading<u>the only AI lane</u></div>
+    <div class="card">
+      <h4>Parser — text with coordinates</h4>
+      <p>PyMuPDF word boxes; printed page number reconciled against PDF index, which are not the same number.</p>
+    </div>
+    <div class="card">
+      <h4>OCR — offline pass, local engine only</h4>
+      <p>A remote engine is <em>refused</em> for any document above public, before a page is handed over. Boxes kept, so click-to-source still works.</p>
+    </div>
+    <div class="card">
+      <h4>Router — section map, not a vector store</h4>
+      <p>Built from the document's own table of contents, scored on field keywords. Each field sees <em>2–6 pages of the 554</em>.</p>
+      <span class="chip k">answer page in top-6 for 47 of 47 · MRR 0.84</span>
+    </div>
+    <div class="card">
+      <h4>Model readers</h4>
+      <p>Groq <em>gpt-oss-120b</em> first, Gemini behind it. Critical fields are read twice, by different makers.</p>
+      <span class="chip a">asked only to read</span>
+    </div>
+    <div class="foot">
+      The model never computes, compares, concludes or recommends.
+      It returns <b>value, unit, period, page and quote</b> — or nothing, with a reason.
+    </div>
+  </div>
+
+  <div class="arrow"><small>proposed<br>readings</small><div class="ln"></div></div>
+
+  <div class="region gate" style="width:410px">
+    <div class="tag"><i></i>The verification gate<u>deterministic</u></div>
+    <div class="card hard">
+      <h4>Citation check</h4>
+      <p>The quote must be found on the cited page, and the figure must lie <em>inside</em> the quote.</p>
+    </div>
+    <div class="card hard">
+      <h4>Cell proof</h4>
+      <p>Row label, column heading, period, accounting basis and scale, read from the page's own coordinates. A restated statement prints four years side by side — ₹727.57 Mn offered as FY2026 is <em>refused</em>, because the page says FY2025.</p>
+    </div>
+    <div class="card hard">
+      <h4>Unit &amp; period normalisation</h4>
+      <p>Mn, Cr and lakh resolved to one canonical unit, and the conversion recorded.</p>
+    </div>
+    <div class="card hard">
+      <h4>Second reading · conflict scan</h4>
+      <p>Disagreement is never averaged. Two documents stating different values <em>withhold the field</em> until a person chooses.</p>
+    </div>
+    <div class="foot">
+      An unverified value <b>cannot physically reach</b> a workbook or a note. No confidence score overrides this.
+      Measured: <b>47 of 47</b> correct readings accepted, <b>0 of 83</b> wrong neighbouring figures accepted.
+    </div>
+  </div>
+
+  <div class="arrow"><small class="red">refused</small><div class="ln red"></div></div>
+
+  <div class="region stop" style="width:286px">
+    <div class="tag"><i></i>Exceptions</div>
+    <div class="card">
+      <h4>Why a reading was lost</h4>
+      <p>Every miss is labelled with the stage that lost it, so a router fault is never mistaken for a model fault.</p>
+    </div>
+    <div class="card">
+      <h4>Live run · 46 fields</h4>
+      <p><em>PERIOD_MISMATCH</em> 6 · <em>CITATION_MISS</em> 5 · <em>CELL_PROOF_MISS</em> 3 · <em>EXTRACTION_MISS</em> 3 · <em>CONTRADICTION</em> 1 · <em>ROUTER_MISS</em> 0</p>
+      <span class="chip r">0 wrong readings accepted</span>
+    </div>
+    <div class="foot">
+      A refused reading costs <b>coverage</b> and reaches no output.
+      An accepted wrong one would reach the committee — so the gate errs toward refusing.
+    </div>
+  </div>
+</div>
+
+<div class="down">
+  <div class="stem"></div>
+  <em>only what cleared the gate — <b>value, unit, period, page, sentence</b></em>
+</div>
+
+<!-- ───────────────── BAND 2 ───────────────── -->
+<div class="band">
+
+  <div class="region calc" style="width:470px">
+    <div class="tag"><i></i>Deterministic engine<u>no calculation inside a model</u></div>
+    <div class="card">
+      <h4>Calculation — <em>decimal.Decimal</em> throughout</h4>
+      <p>Every metric keeps its formula, its inputs, its unrounded intermediates and its full lineage back to a verified quote. Guards block a division by zero, a period mismatch or an unresolved unit, each with a stated reason.</p>
+    </div>
+    <div class="card">
+      <h4>Policy — 7 rules as YAML, with clause references</h4>
+      <p>Readable by a compliance officer. Every result is stamped with the policy file's hash. A rule whose input failed verification is <em>blocked</em>; one the documents never supplied is <em>manual review</em>. Neither counts as a conclusion.</p>
+    </div>
+    <div class="card">
+      <h4>Exposure · disclosure · claim ledger</h4>
+      <p>RBI's ceilings kept apart from the bank's own limits. Litigation, related parties and the audit opinion report one of <em>five states</em> — "the pages said neither" is not "there are none". A sentence carrying a figure its evidence does not support is blocked, whether a template or a model wrote it.</p>
+    </div>
+    <div class="foot">
+      <b>Nothing the day did not know.</b> A case has a decision date, so November's results cannot quietly improve an October appraisal.
+    </div>
+  </div>
+
+  <div class="arrow"><small>facts &amp;<br>metrics</small><div class="ln"></div></div>
+
+  <div class="region human" style="width:400px">
+    <div class="tag"><i></i>The person<u>decides</u></div>
+    <div class="card">
+      <h4>Identity from a session token, and nothing else</h4>
+      <p>A name or a role in a header or a request body is <em>not read at all</em>. A body naming a reviewer is rejected rather than ignored.</p>
+    </div>
+    <div class="card">
+      <h4>Conflict resolution</h4>
+      <p>Both values, both sources, both pages. The reviewer picks one and <em>types why</em>. The system never selects.</p>
+    </div>
+    <div class="card">
+      <h4>Correction beside the reading</h4>
+      <p>A reading is never edited. The correction is recorded next to it, with who, when and on what evidence.</p>
+    </div>
+    <div class="card hard">
+      <h4>Four eyes on a final release</h4>
+      <p>An approver who <em>did not prepare the case</em>, every blocking item closed against the same evidence hash and the same policy file the draft was built from.</p>
+    </div>
+    <div class="foot">
+      The system makes <b>no recommendation</b>. That is a rule, served at <b>/api/principles</b>.
+    </div>
+  </div>
+
+  <div class="arrow"><small>release</small><div class="ln"></div></div>
+
+  <div class="region out" style="width:364px">
+    <div class="tag"><i></i>Outputs</div>
+    <div class="card">
+      <h4>IPO Working · .xlsx</h4>
+      <p>Live formulas, not pasted values. Every sourced cell carries its page and its sentence as a comment.</p>
+    </div>
+    <div class="card">
+      <h4>IC Note · .docx</h4>
+      <p>Each fact labelled <em>EXTRACTED</em>, <em>CALCULATED</em> or <em>AI DRAFT</em>. Recommendation ships <em>empty</em>.</p>
+    </div>
+    <div class="card">
+      <h4>Exception report · Audit trail .csv</h4>
+      <p>Missing, conflicting, stale, unsupported and refused — and every event, hash-chained.</p>
+    </div>
+    <div class="card hard">
+      <h4>Reconciler — the build verifies itself</h4>
+      <p>Every formula is read back <em>out of the saved file</em> and re-derived in Python. One divergence refuses the release.</p>
+      <span class="chip g">90 of 90 formulas · 100.00%</span>
+    </div>
+    <div class="foot">
+      Regeneration creates <b>v2</b>; it never overwrites v1.
+    </div>
+  </div>
+</div>
+
+<!-- ───────────────── AUDIT ───────────────── -->
+<div class="audit">
+  <div class="lbl"><i></i>Audit trail</div>
+  <p>
+    <b>Append-only and hash-chained</b> — every event carries the hash of the one before it, so a tampered or
+    missing record breaks the chain and the workspace says so on every screen.
+    Corrections create new records rather than editing old ones, and the startup migration only adds tables and
+    nullable columns: <b>an audit trail a schema change can rewrite is not an audit trail.</b>
+  </p>
+</div>
+
+<div class="legend">
+  <span><i class="k-line"></i> verified data moving forward</span>
+  <span><i class="k-red"></i> refused — to the exception report</span>
+  <span><i class="k-ai"></i> the AI lane: reads only</span>
+  <span><i class="k-gate"></i> deterministic barrier</span>
+  <span><i class="k-ghost"></i> stated, not claimed</span>
+  <span class="say">Three layers: AI extracts · code calculates · a human decides</span>
+</div>
+</html>

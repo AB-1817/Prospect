@@ -230,7 +230,7 @@ function CasePreview({ mode, setMode, selected, select }: { mode: number; setMod
         </div>
         <div className="min-w-0 p-3 sm:min-h-[24rem] sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><p className="text-sm leading-none text-granite">IPO cases / IPO\u2013026</p><h3 className="mt-1 text-xl leading-tight font-bold tracking-tight">{caseName}</h3></div>
+            <div><p className="text-sm leading-none text-granite">IPO cases / IPO–026</p><h3 className="mt-1 text-xl leading-tight font-bold tracking-tight">{caseName}</h3></div>
             <Badge tone="review">In review</Badge>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:gap-2">
@@ -577,7 +577,7 @@ export function LandingPage() {
                 <div className="mt-3 flex flex-wrap gap-2">{modules[module].tags.map((tag) => <Badge key={tag}>{tag}</Badge>)}</div>
                 <div className="mt-5 min-w-0 rounded-control border border-ink-10 bg-raised p-3 sm:p-4">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-ink-10 pb-2">
-                    <p className="text-sm font-bold">IPO\u2013026 &middot; Meridian Renewables</p>
+                    <p className="text-sm font-bold">IPO–026 &middot; Meridian Renewables</p>
                     <Badge>Demo data</Badge>
                   </div>
                   <ModuleVisual index={module} selected={selected} select={setSelected} />
@@ -613,7 +613,7 @@ export function LandingPage() {
           <div className="mt-8 rounded-stadium bg-charcoal p-4 text-canvas sm:p-6 lg:p-8">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <p className="flex items-center gap-2 font-bold"><Icon name="search" /> Evidence inspection</p>
-              <Badge>Illustrative case &middot; IPO\u2013026</Badge>
+              <Badge>Illustrative case &middot; IPO–026</Badge>
             </div>
             <div className="grid gap-3 md:grid-cols-[.85fr_1.15fr]">
               <div className="min-w-0 rounded-control bg-paper p-4 text-ink sm:p-6">

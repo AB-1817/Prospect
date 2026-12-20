@@ -41,17 +41,7 @@ recommendation in it.
 
 ## How it works
 
-```
-documents ──▶ routing ──▶ extraction ──▶ VERIFICATION GATE ──▶ facts
-                 │           (AI)         (deterministic)        │
-            section map                         │                │
-            + keywords                    rejected ──▶ exceptions │
-                                                                  ▼
-  outputs ◀── reconciliation ◀── policy engine ◀── calc engine ◀──┘
-     │            (Python == Excel)      (YAML)      (Decimal)
-     ▼
-  audit trail (hash-chained, append-only)
-```
+![Prospect architecture](docs/architecture.png)
 
 **Three layers.** A model reads pages and proposes values. Deterministic code
 verifies and calculates. A person decides.
@@ -71,6 +61,18 @@ it is read back out of the saved file and re-derived in Python with exact
 decimal arithmetic. One divergence refuses the release. "100% numerical
 accuracy" is therefore a property of the release process, testable on demand,
 rather than a claim.
+
+### One figure, end to end
+
+The same pipeline seen as the journey of a single number. A model is involved
+at step 2 and nowhere else; every stage after it can only accept, refuse, or
+hand the question to a person.
+
+![The life of a figure](docs/control-loop.png)
+
+Both diagrams are generated from `docs/architecture.html` and
+`docs/control-loop.html` — edit the HTML and run `node docs/shots.mjs
+diagrams` rather than editing the PNG.
 
 ---
 
@@ -118,6 +120,111 @@ Found by the gate, not by looking for them:
 The sample workbook is wrong in `IPO Summary`, cell G21. The sample Word note
 carries the correct figure. This is recorded in `backend/data/gold_set.yaml` with the page, as part of
 the annotation note.
+
+---
+
+## The workspace
+
+Photographed from a real run of the bundled Tonbo package — 16 documents,
+74 readings, 18 metrics, 7 policy rules and 106 audit events — not mocked up.
+Regenerate them with `node docs/shots.mjs screens run-tonbo-demo` against a
+running app.
+
+Every screen carries the banner you can see below: **this run was seeded from
+the hand annotations rather than read by a model**, and the system says so
+rather than letting a reader assume otherwise. The same screens look identical
+on a live run; only the banner and the scorecard's extraction row change.
+
+### The landing page
+
+![Landing page](docs/shot-landing.png)
+
+Light and dark throughout. The preview panel is illustrative, and labelled as
+such — the real figures start one click away, at *Open Workspace*.
+
+### Documents — the registry, with a checksum and a classification per file
+
+![Document register](docs/shot-documents.png)
+
+Each file is stored by the SHA-256 of its bytes, so the same document supplied
+twice is recognised rather than registered twice. **Rank** is the source tier
+that settles disagreements — the prospectus is 1, exchange filings 2, the
+anchor letter 3. **Classification** is what governs the OCR path: the two
+`confidential` rows may never be sent to a remote reader. Two documents carry
+no publication date and the register says `not used until dated` rather than
+guessing one, because a case has a decision date and an undated document
+cannot be shown to precede it.
+
+### Extraction — click any figure and the page it came from opens beside it
+
+![Extraction and click-to-source](docs/shot-extraction.png)
+
+The reviewer clicked *Basic EPS, FY2026*. The right-hand pane renders **printed
+page 139 of the real 554-page prospectus** with the quoted sentence boxed, and
+reports `Cell proved: 9.19 sits in the row "March" and the FY2026 column,
+consolidated`. The table on that page prints four years side by side — this is
+exactly the layout the cell proof exists for. Note `Model confidence 0.00`
+carries no weight: the gate consults the page, not the model's opinion of
+itself. A correction cannot be typed without a document and a page to hang it on.
+
+### Calculations — every metric shows its formula and its inputs
+
+![Calculations with lineage](docs/shot-calculations.png)
+
+`Issue size = total_issue_shares × price_band_upper / 1,00,00,000`, and so on
+for all 18. The first row is the one judgement call in the codebase, stated in
+full: the prospectus prints the fresh issue as *"Not applicable"* rather than
+as a zero, so the zero is **derived** from the share count being identical
+before and after the offer (57,282,100 both sides) and the row says so.
+
+### Policy — seven rules, with the clause, the threshold and the headroom
+
+![Policy checks](docs/shot-policy.png)
+
+`PASS`, `CONDITIONAL` and `MANUAL REVIEW` are different states and are never
+collapsed into a score. *Post-issue market capitalisation* passes with
+₹2,009.75 Cr of headroom against the ₹2,000 Cr floor. *Post-issue free float*
+is held for a person because the figure was never available — the row says
+that, rather than reporting a zero or a pass.
+
+### Outputs — a release that refuses to be released
+
+![Outputs and release control](docs/shot-outputs.png)
+
+The draft is built: 45 verified inputs, 18 metrics computed, 1 refused, 0
+fields withheld. The *final release* is nevertheless **blocked on six items**,
+each named with the reason it cannot be concluded and where to close it. The
+line at the bottom is the four-eyes rule doing its job — *"only an account
+with the approver role can approve a release; you are signed in as reviewer."*
+The release is pinned to an evidence hash and a policy hash: if either
+changes, the draft and its sign-offs stop counting.
+
+### Audit — hash-chained, and it records the refusals too
+
+![Audit trail](docs/shot-audit.png)
+
+Each event carries the hash of the one before it (`prev` / `this`), and the
+header re-verifies all 106 on demand. Events 105 and 106 are the two attempts
+the demo makes *on purpose* and the system refuses: a reviewer trying to
+approve, and an approver trying to approve with six items still open. Event
+102 records that the IC Note shipped with its **recommendation section left
+empty for the committee**.
+
+### Scorecard — including what it refuses to measure
+
+![Evaluation scorecard](docs/shot-scorecard.png)
+
+Numerical accuracy and source traceability are at 100.00%. Policy checks
+concluded reports **57.14%**, not a rounded-up figure, and names the three
+rules held for a person underneath. Extraction accuracy reports **not
+measured** on this run, because a case seeded from the same annotations it
+would be scored against proves nothing about a model.
+
+Also in the workspace, and not reproduced here: **Conflicts**, which is empty
+on this run and says so — the values printed in more than one document agree
+exactly, which the system reports as something it *observed* rather than
+assumed; **Decision support**, the questions an analyst is left to answer; and
+**IPO Research**.
 
 ---
 
@@ -508,9 +615,9 @@ backend/
     exposure_limits.yaml      RBI limits, kept apart from the bank's own
     bank_position.yaml        published capital, SIMULATED utilisation
     manual_baseline.yaml      where the team's own timing goes
-  tests/                      463 tests
+  tests/                      753 tests
 frontend/src/
-  pages/                      the 9 screens
+  pages/                      the landing page and the 10 workspace screens
   components/                 primitives, PDF page viewer with highlight box
 ```
 
