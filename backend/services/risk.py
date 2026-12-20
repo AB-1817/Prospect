@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal
 
+from backend.services import disclosure
 from backend.services.engine.appraisal import Appraisal
 
 HUNDRED = Decimal(100)
@@ -82,7 +83,13 @@ def _cr(x: Decimal) -> str:
     return f"Rs {x.quantize(Decimal('0.01')):,} Cr"
 
 
-def assess(ap: Appraisal) -> list[Flag]:
+def assess(ap: Appraisal, readings: dict[str, str] | None = None) -> list[Flag]:
+    """Every flag for one case.
+
+    `readings` says what the extraction did with each field -- verified,
+    failed, missing, or not attempted -- which is how a qualitative area
+    can tell "nobody looked" from "we looked and the page says nothing".
+    """
     c = _Case(ap)
 
     def fall(what):
@@ -208,14 +215,34 @@ def assess(ap: Appraisal) -> list[Flag]:
     if "pat_q2fy27" in ap.not_yet_public:
         c.flags[-1].finding = "Not used: " + ap.not_yet_public["pat_q2fy27"]
 
-    for key, title, where in (
-            ("litigation", "Litigation", "Outstanding Litigation and Material Developments"),
-            ("related_party", "Related-party transactions", "the related-party note"),
-            ("audit_opinion", "Audit qualifications", "the auditor's examination report")):
+    # The qualitative areas. These used to report a flat "not assessed",
+    # which told a reader nothing about whether anyone had looked. Each now
+    # carries the state of the evidence and the sentence behind it.
+    for area in disclosure.assess(ap, readings or {}):
+        status = {disclosure.DISCLOSED_ITEMS_FOUND: "raised",
+                  disclosure.DISCLOSED_NONE: "clear"}.get(area.state,
+                                                          "not_assessed")
+        finding = f"{area.state}: {area.meaning}."
+        decisive = area.decisive
+        if decisive:
+            finding += (f" {decisive['text'][:200]}"
+                        f" ({decisive['document']} p.{decisive['page']})")
+        else:
+            finding += (f" An analyst reads {area.read_it_at} in the "
+                        f"prospectus.")
         c.flags.append(Flag(
-            key, title, "not_assessed",
-            finding=f"Not assessed. This system reads no verified field for it; "
-                    f"an analyst has to read {where} in the prospectus"))
+            area.key, area.title, status,
+            attention="medium" if status == "raised" else "",
+            finding=finding, threshold=area.detail,
+            inputs=[{"key": e["field"], "label": e["label"],
+                     "value": e["text"][:120], "unit": None, "period": None,
+                     "basis": None, "document": e["document"],
+                     "document_id": None, "page": e["page"],
+                     "quote": e["quote"], "bbox": None}
+                    for e in area.evidence],
+            questions=list(area.questions),
+            caveat="Nothing found is not a finding that there are none."
+                   if area.state == disclosure.NO_DISCLOSURE_FOUND else ""))
 
     order = {"raised": 0, "not_assessed": 1, "clear": 2}
     level = {"high": 0, "medium": 1, "": 2}

@@ -29,6 +29,12 @@ class Settings(BaseSettings):
     #: The free tier gives this model 1,000 output tokens a minute, and a
     #: request above its ceiling is refused rather than queued.
     groq_second_reply_tokens: int = 900
+
+    #: Which provider reads first: "groq" or "gemini". The other stands
+    #: behind it when it has a key, and is skipped when it has none. This is
+    #: a setting rather than a rule in the code because which provider is
+    #: usable changes with whose free allowance is intact today.
+    reader: str = "groq"
     default_reviewer: str = "Reviewer"
     session_hours: int = 8
 

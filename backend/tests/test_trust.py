@@ -621,23 +621,34 @@ def test_one_figure_in_a_phrase_is_read_as_that_figure():
 class TestTheReaderChain:
     """Gemini first, Groq behind it, and the record naming who answered."""
 
-    def _readers(self, monkeypatch, gemini_key="g", groq_key="q"):
+    def _readers(self, monkeypatch, gemini_key="g", groq_key="q",
+                 reader="groq"):
         from backend.config import settings
 
         monkeypatch.setattr(settings, "gemini_api_key", gemini_key)
         monkeypatch.setattr(settings, "groq_api_key", groq_key)
+        monkeypatch.setattr(settings, "reader", reader)
         from backend.services.extractor import providers
 
         return providers
 
-    def test_gemini_reads_and_groq_stands_behind_it(self, monkeypatch):
-        providers = self._readers(monkeypatch)
+    def test_the_setting_decides_which_provider_reads_first(self, monkeypatch):
+        """Which provider is usable changes with whose allowance is intact."""
+        providers = self._readers(monkeypatch, reader="groq")
+        reader = providers.get_extractor()
+        assert reader.primary.model.startswith("openai/")
+        assert reader.backup.model == "gemini-3.8-flash"
+
+        providers = self._readers(monkeypatch, reader="gemini")
         reader = providers.get_extractor()
         assert reader.primary.model == "gemini-3.8-flash"
         assert reader.backup.model.startswith("openai/")
-        assert reader.second.model.startswith("openai/"), (
-            "the second reading of a critical field should come from the "
-            "other maker when both are configured")
+
+    def test_the_second_reading_comes_from_the_other_maker(self, monkeypatch):
+        providers = self._readers(monkeypatch, reader="groq")
+        assert providers.get_extractor().second.model == "gemini-3.8-flash", (
+            "two models from different makers agreeing is better evidence "
+            "than one model asked twice")
 
     def test_the_prompt_is_built_for_the_smaller_reader(self, monkeypatch):
         providers = self._readers(monkeypatch)
@@ -647,11 +658,23 @@ class TestTheReaderChain:
             "to fit the tighter allowance")
 
     def test_one_configured_provider_is_used_alone(self, monkeypatch):
-        providers = self._readers(monkeypatch, groq_key="")
+        providers = self._readers(monkeypatch, groq_key="", reader="gemini")
         alone = providers.get_extractor()
         assert alone.model == "gemini-3.8-flash"
         assert alone.second.model == "gemini-3.5-flash"
-        providers = self._readers(monkeypatch, gemini_key="")
+
+    def test_groq_alone_still_reads_critical_fields_twice(self, monkeypatch):
+        """Same maker is weaker evidence, but it is still a second reading."""
+        providers = self._readers(monkeypatch, gemini_key="", reader="groq")
+        alone = providers.get_extractor()
+        assert alone.model.startswith("openai/")
+        assert alone.second is not None
+        assert alone.second.model != alone.model
+        assert alone.second.max_reply_tokens == 900, (
+            "the smaller model has a lower per-minute output allowance")
+
+    def test_naming_a_provider_with_no_key_falls_to_the_other(self, monkeypatch):
+        providers = self._readers(monkeypatch, gemini_key="", reader="gemini")
         assert providers.get_extractor().model.startswith("openai/")
 
     def test_the_backup_answers_and_the_field_names_it(self, monkeypatch):

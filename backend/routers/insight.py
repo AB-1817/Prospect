@@ -101,7 +101,7 @@ def exposure_capacity(bid_cr: str = Query(default="40"),
 
 @router.get("/risk-flags")
 def risk_flags(run: Run = Depends(get_run), db: Session = Depends(get_db)) -> dict:
-    flags = risk.assess(case.current(db, run))
+    flags = risk.assess(case.current(db, run), case.readings(db, run.run_id))
     return {
         "flags": [f.to_dict() for f in flags],
         "raised": sum(1 for f in flags if f.status == "raised"),

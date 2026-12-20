@@ -333,6 +333,9 @@ function Risks({ runId }: { runId: string }) {
                 </span>
               </div>
               <p className="mt-1 text-slate-600">{f.finding}</p>
+              {f.threshold && f.status === "not_assessed" && (
+                <p className="mt-0.5 text-[11px] text-slate-500">{f.threshold}</p>
+              )}
               {f.status === "raised" && (
                 <ul className="mt-1 list-disc pl-5 text-slate-700">
                   {f.questions.map((q) => <li key={q}>{q}</li>)}
