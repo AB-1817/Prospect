@@ -36,6 +36,18 @@ _TOC_LOOSE = re.compile(
 #: of its own, is the head of the entry below it.
 _TOC_HEAD = re.compile(rf"^\s*(?P<head>[A-Z][{_TITLE_CHARS}]{{6,}})\s*$")
 
+#: The same wrap, broken the other way: the title fills its line exactly and
+#: the leader dots and the page number are pushed alone onto the next one.
+#:
+#: Tonbo's contents page wraps "MANAGEMENT'S DISCUSSION AND ANALYSIS ...
+#: RESULTS OF" / "OPERATIONS ....... 405", which _TOC_HEAD handles. Atomberg's
+#: prints the whole title on one line and then " ......... 441" on the next,
+#: and that line has no title for _TOC_LINE to find. The entry was dropped
+#: entirely, so the forty-one pages of the discussion and analysis were absent
+#: from the map and EBITDA had no section to be routed into. Which of the two
+#: ways a title wraps is a typesetting accident, so both have to be read.
+_TOC_TAIL = re.compile(r"^\s*\.{4,}\s*(?P<page>\d{1,4})\s*$")
+
 #: The contents page's own heading is a heading, not the head of the entry
 #: below it, so it is never glued onto the first section's title.
 _NOT_A_HEAD = {"TABLE OF CONTENTS", "CONTENTS", "INDEX", "TERM DESCRIPTION"}
@@ -73,6 +85,15 @@ def _collect(text: str) -> list[tuple[str, int]]:
         line = raw.rstrip()
         m = _TOC_LINE.match(line) or _TOC_LOOSE.match(line)
         if not m:
+            # a line of nothing but leader dots and a page number finishes the
+            # title remembered from the line above it
+            tail = _TOC_TAIL.match(line)
+            if tail and pending_head and not pending_head.endswith("."):
+                page = int(tail.group("page"))
+                if len(pending_head) >= 6 and page > 0:
+                    out.append((pending_head, page))
+                pending_head = None
+                continue
             head = _TOC_HEAD.match(line)
             # remember a bare line of capitals; it may be the head of a
             # wrapped entry. Anything else clears it, so an unrelated

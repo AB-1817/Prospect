@@ -78,16 +78,16 @@ rather than a claim.
 
 | | |
 |---|---|
-| **Field catalogue** | 55 fields, 25 critical, frozen with a digest. Each names its expected unit, period, source tier, the row wording it must sit in, and the sections it may be sought in. |
+| **Field catalogue** | 62 fields, 25 critical, frozen with a digest. Each names its expected unit, period, source tier, the row wording it must sit in, and the sections it may be sought in. |
 | **Source hierarchy** | 6 tiers: RHP > exchange and price-band filings > anchor intimation > investment policy > approved public snapshots > previous notes. |
 | **Policy** | 7 mandatory checks as YAML with clause references a compliance officer can read, plus a separate exposure engine: RBI's aggregate and direct capital-market ceilings kept apart from the bank's own internal limits, in `data/exposure_limits.yaml`. Every result is stamped with the policy file's hash. |
 | **Gold set** | 54 hand annotations — 47 asserted readings and 7 reasoned absences — each with its document, page and sentence, plus 6 witnesses that corroborate from a second source and are not scored. |
-| **Tests** | 560, including the whole gold set pushed through the real gate against the real PDFs. |
+| **Tests** | 617, including the whole gold set pushed through the real gate against the real PDFs. |
 | **Claim ledger** | Every sentence in the note's narrative sections is bound to the evidence it rests on; a figure that is not among the figures its sentence cites blocks the sentence. |
 | **Pre-release check** | `python -m backend.preflight` — credentials, confidential files, and whether every figure still says if it is published or invented. |
 | **Qualitative disclosures** | Litigation, related parties and the auditors' report, read from the prospectus and reported as a disclosure state with the sentence behind it. |
 | **Entity registry** | The issuer and its promoters by name, each with its page, so the ₹50 Cr group cap says who it is about. It computes no group exposure. |
-| **API** | 58 routes, every one of them behind a session. |
+| **API** | 59 routes, every one of them behind a session. |
 | **UI** | 9 screens: Documents, Extraction, Conflicts, Calculations, Policy, Decision support, Outputs, Audit, Scorecard. |
 
 ### The gold set does two jobs
@@ -130,12 +130,12 @@ investment policy extract and the capital market exposure summary. The same
 rule is enforced in the code, so it would be strange to break it here. Place
 the package in `data/sources/`, keeping the organisers' folder names, before
 running the tests that read the real PDFs. Without it the suite still runs:
-318 tests pass and 145 skip, each naming the directory it wanted.
+472 tests pass and 145 skip, each naming the directory it wanted.
 
 ```bash
 pip install -r requirements-dev.txt
 cp .env.example .env            # a model key is optional; see below
-python -m pytest backend/tests -q               # 463 passed, with the package
+python -m pytest backend/tests -q               # 617 passed, with the package
 python -m backend.users add you "Your Name" reviewer
 uvicorn backend.main:app --reload --port 8000
 ```
@@ -367,7 +367,12 @@ it, so a router problem is never mistaken for a model problem:
 | `CITATION_MISS` | 5 | the model quoted something the page does not say |
 | `CELL_PROOF_MISS` | 3 | the page's own row or column headings could not be resolved |
 | `EXTRACTION_MISS` | 3 | the right page was shown and nothing was found |
+| `CONTRADICTION` | 1 | two documents state different values, so the field is withheld |
 | `ROUTER_MISS` | 0 | the page holding the answer was never shown |
+
+Those rows sum to 46, the whole set. An earlier version of this table omitted
+the contradiction and summed to 45, which is the kind of arithmetic a reader
+is entitled to check.
 
 Measured separately, with no model and no network, the router puts the answer
 page among the six a field is shown for **47 of 47** annotated fields, ranked
@@ -428,7 +433,7 @@ be timed by the team and entered beside this number.
 
 ```
 backend/
-  main.py                     58 routes, CORS, startup migration, session guard
+  main.py                     59 routes, CORS, startup migration, session guard
   migrate.py  users.py        additive schema upgrade, account management
   evaluate.py                 measures the gate, the router and the live model
   preflight.py                the checks that run before a release
@@ -458,7 +463,7 @@ backend/
     entities.py               who the group is, by name, with pages
     conflicts.py  audit.py  exposure.py  scorecard.py
   data/
-    field_catalogue.yaml      55 fields, digest-stamped
+    field_catalogue.yaml      62 fields, digest-stamped
     gold_set.yaml             54 hand annotations
     exposure_limits.yaml      RBI limits, kept apart from the bank's own
     bank_position.yaml        published capital, SIMULATED utilisation

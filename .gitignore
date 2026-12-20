@@ -21,6 +21,13 @@ data/sources/
 storage/
 *.db
 *.sqlite3
+# SQLite's write-ahead log and shared-memory files hold pages not yet folded
+# into the .db, so they carry the same ingested document text -- including the
+# confidential policy extract. `*.db` does not match them.
+*.db-wal
+*.db-shm
+*.sqlite3-wal
+*.sqlite3-shm
 
 # Generated outputs
 dist/
@@ -47,3 +54,7 @@ node_modules/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Additional issuers downloaded for multi-issuer testing. Public documents,
+# but large, and not ours to redistribute.
+data/issuers/
