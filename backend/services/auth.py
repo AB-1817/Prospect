@@ -92,11 +92,16 @@ def sign_in(db: Session, username: str, password: str) -> tuple[str, User] | Non
         _failures.setdefault(name, []).append(time.monotonic())
         return None
     _failures.pop(name, None)
+    return start_session(db, user), user
+
+
+def start_session(db: Session, user: User) -> str:
+    """Open a session for a user who has already been identified."""
     token = secrets.token_urlsafe(32)
     db.add(AuthSession(token_hash=_digest(token), user_id=user.id,
                        expires_at=utcnow() + timedelta(hours=settings.session_hours)))
     db.commit()
-    return token, user
+    return token
 
 
 def user_for(db: Session, token: str) -> User | None:

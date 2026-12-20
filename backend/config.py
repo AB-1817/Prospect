@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     #: request above its ceiling is refused rather than queued.
     groq_second_reply_tokens: int = 900
 
+    #: Let anyone choose a role from the front page, with no password.
+    #: This is for showing the system, not for running it: the audit trail
+    #: then records which role acted but cannot show who the person was.
+    #: Turn it off and the password form returns.
+    demo_roles: bool = True
+
     #: Which provider reads first: "groq" or "gemini". The other stands
     #: behind it when it has a key, and is skipped when it has none. This is
     #: a setting rather than a rule in the code because which provider is

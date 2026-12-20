@@ -48,14 +48,28 @@ actually does.
 
 ---
 
-## 0 · Sign in — 30 seconds
+## 0 · Choose a role — 30 seconds
 
-There is no "role" dropdown and no default account. Sign in as `reviewer`.
+The front page asks who you are: **Analyst**, **Reviewer** or **Approver**,
+each with what it may and may not do, and a confirmation before you enter.
+Choose **Reviewer**.
 
-> "Identity here is a session, not a header. The old prototype let the browser
-> state its own role. This one doesn't read a name or a role from a request at
-> all — if you send one in the body, the request is rejected rather than
-> ignored. Every decision you see carries the account that made it."
+> "No password, because this is a demonstration. But the system still opens a
+> real session for the role you picked, so every correction is recorded
+> against that account and the approver is still refused on a case that
+> account prepared. The screen says plainly what that does not prove: which
+> person was sitting here."
+
+> "What it is not is a role dropdown in the browser. The old prototype read
+> the role from a request header, which anyone could set. This one reads it
+> from the session alone — send a role in a header or a body now and the
+> request is rejected rather than ignored."
+
+Two things worth saying if the room is technical: administrator is
+deliberately not one of the doors, and `DEMO_ROLES=false` in `.env` turns the
+whole thing off and brings the password form back. Accounts with passwords
+still exist (`python -m backend.users add`), and `storage/demo_credentials.txt`
+holds the generated ones.
 
 ## 1 · Documents — 1 minute
 

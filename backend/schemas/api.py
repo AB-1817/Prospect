@@ -235,6 +235,12 @@ class LoginIn(Request):
     password: str = Field(min_length=1, max_length=256)
 
 
+class RoleIn(Request):
+    """Entering as a role, with no password, where that is allowed."""
+
+    role: str = Field(min_length=1, max_length=32)
+
+
 class RunCreate(Request):
     issuer: str = Field(min_length=1, max_length=256, pattern=r"\S")
     run_id: str | None = Field(default=None, max_length=64,
