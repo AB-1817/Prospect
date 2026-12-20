@@ -79,7 +79,7 @@ export function Conflicts({
               one document agree exactly.
             </Empty>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-ink-10">
               {open.map((row) => (
                 <Conflict
                   key={row.id}
@@ -101,11 +101,11 @@ export function Conflicts({
             title={`Resolved (${settled.length})`}
             subtitle="Kept on the record. A resolution is never deleted; a further correction supersedes it."
           >
-            <ul className="divide-y divide-slate-100 text-xs">
+            <ul className="divide-y divide-ink-10 text-xs">
               {settled.map((row) => (
                 <li key={row.id} className="px-4 py-2.5">
                   <span className="font-medium text-ink">{row.label}</span>
-                  <span className="ml-2 text-slate-500">
+                  <span className="ml-2 text-granite">
                     chose reading #{row.decision_id ?? "—"}
                   </span>
                 </li>
@@ -162,7 +162,7 @@ function Conflict({
         <h3 className="text-xs font-semibold text-ink">{conflict.label}</h3>
         {conflict.gap_pct !== null && (
           <span
-            className="text-[11px] tabular-nums text-amber-700"
+            className="text-[11px] tabular-nums text-assumed"
             title="Any difference at all opens a conflict. These are printed figures, not measurements, so there is no tolerance below which a gap is rounding."
           >
             gap {conflict.gap_pct.toPrecision(3)}%
@@ -183,8 +183,8 @@ function Conflict({
             <label
               className={`flex cursor-pointer items-start gap-3 rounded border px-3 py-2 transition ${
                 chosen === candidate.field_id
-                  ? "border-ink bg-slate-50"
-                  : "border-slate-200 hover:bg-slate-50"
+                  ? "border-ink bg-wash"
+                  : "border-ink-10 hover:bg-wash"
               }`}
             >
               <input
@@ -199,23 +199,23 @@ function Conflict({
                   <span className="font-mono text-xs font-semibold text-ink">
                     {candidate.value}
                     {candidate.unit && (
-                      <span className="ml-1 font-normal text-slate-500">
+                      <span className="ml-1 font-normal text-granite">
                         {candidate.unit}
                       </span>
                     )}
                   </span>
-                  <span className="text-[10px] text-slate-500">
+                  <span className="text-[10px] text-granite">
                     rank {candidate.rank}
                     {candidate.field_id === conflict.suggested_field_id &&
                       " · suggested"}
                   </span>
                 </span>
-                <span className="mt-0.5 block text-[11px] text-slate-600">
+                <span className="mt-0.5 block text-[11px] text-granite">
                   {candidate.doc_name}
                   {candidate.page !== null && ` · p.${candidate.page}`}
                 </span>
                 {candidate.quote && (
-                  <span className="mt-1 block text-[11px] italic text-slate-500">
+                  <span className="mt-1 block text-[11px] italic text-granite">
                     &ldquo;{candidate.quote.slice(0, 160)}&rdquo;
                   </span>
                 )}
@@ -231,7 +231,7 @@ function Conflict({
                     quote: candidate.quote,
                   })
                 }
-                className="mt-1 pl-7 text-[11px] text-slate-500 underline-offset-2 hover:text-ink hover:underline"
+                className="mt-1 pl-7 text-[11px] text-granite underline-offset-2 hover:text-ink hover:underline"
               >
                 Show this page
               </button>
@@ -240,7 +240,7 @@ function Conflict({
         ))}
       </ul>
 
-      <p className="mt-3 text-[11px] text-slate-500">
+      <p className="mt-3 text-[11px] text-granite">
         {conflict.suggested_reason}
       </p>
 
@@ -249,7 +249,7 @@ function Conflict({
         onChange={(e) => setRationale(e.target.value)}
         rows={2}
         placeholder="Why this value rather than the other. Recorded against your name and sealed into the audit chain."
-        className="mt-2 w-full rounded border border-slate-300 px-2 py-1 text-xs"
+        className="mt-2 w-full rounded border border-ink-15 px-2 py-1 text-xs"
       />
       {error && (
         <div className="mt-2">

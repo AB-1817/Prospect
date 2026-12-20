@@ -355,7 +355,7 @@ def _fresh_issue(facts: dict[str, Fact]) -> tuple[Input | None, str]:
     """The fresh issue, read where stated and derived only where proved nil.
 
     A prospectus for a pure offer for sale will not write the fresh issue as
-    zero. Tonbo's cover page prints "Not applicable" in the fresh issue
+    zero. A pure OFS cover page may print "Not applicable" in the fresh issue
     column, and printed page 84 says the company receives no part of the
     proceeds. Neither is a number, and a numeric field must not be
     annotated from the words "Not applicable" -- so the extractor records

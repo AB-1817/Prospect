@@ -56,13 +56,13 @@ export function Scorecard({ runId }: { runId: string }) {
         }
         right={
           card && (
-            <dl className="text-right text-[10px] leading-tight text-slate-500">
+            <dl className="text-right text-[10px] leading-tight text-granite">
               <div>
-                <dt className="inline text-slate-400">gold set </dt>
+                <dt className="inline text-taupe">gold set </dt>
                 <dd className="inline font-mono">{card.gold_digest || "—"}</dd>
               </div>
               <div>
-                <dt className="inline text-slate-400">policy </dt>
+                <dt className="inline text-taupe">policy </dt>
                 <dd className="inline font-mono">{card.policy_hash || "—"}</dd>
               </div>
             </dl>
@@ -72,7 +72,7 @@ export function Scorecard({ runId }: { runId: string }) {
         {card === null ? (
           <Spinner label="Measuring" />
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-ink-10">
             {card.measures.map((measure) => (
               <MeasureRow key={measure.key} measure={measure} />
             ))}
@@ -100,7 +100,7 @@ function Measured({ result }: { result: Evaluation }) {
       title="Measured accuracy"
       subtitle={`Measured ${result.measured_at}, on one issuer. It says nothing yet about other prospectuses.`}
     >
-      <ul className="space-y-1 px-4 py-3 text-xs text-slate-700">
+      <ul className="space-y-1 px-4 py-3 text-xs text-ink">
         <li>
           Checking alone: {gate.wrong_figures_accepted} of {gate.wrong_figures_offered} wrong
           neighbouring figures were accepted, and {gate.annotations_passed} hand-read figures
@@ -145,20 +145,20 @@ function Measured({ result }: { result: Evaluation }) {
         )}
       </ul>
       {live?.where_it_was_lost && (
-        <div className="border-t border-slate-150 px-4 py-3">
+        <div className="border-t border-ink-10 px-4 py-3">
           <p className="text-[11px] font-semibold text-ink">Where each reading was lost</p>
-          <p className="mt-0.5 text-[11px] text-slate-500">
+          <p className="mt-0.5 text-[11px] text-granite">
             A router miss and a refusal by the cell proof need completely different
             work, so they are counted apart rather than together as &ldquo;failures&rdquo;.
           </p>
           <ul className="mt-2 space-y-1 text-[11px]">
             {Object.entries(live.where_it_was_lost.counts).map(([stage, count]) => (
               <li key={stage} className="flex gap-3">
-                <span className="w-40 shrink-0 font-mono text-slate-600">{stage}</span>
+                <span className="w-40 shrink-0 font-mono text-granite">{stage}</span>
                 <span className="w-8 shrink-0 text-right tabular-nums font-semibold">
                   {count}
                 </span>
-                <span className="text-slate-600">
+                <span className="text-granite">
                   {live.where_it_was_lost.advice[stage] ?? "cleared every check"}
                 </span>
               </li>
@@ -168,16 +168,16 @@ function Measured({ result }: { result: Evaluation }) {
       )}
 
       {live && (
-        <details className="border-t border-slate-150 px-4 py-2 text-[11px]">
-          <summary className="cursor-pointer text-slate-600">Every field</summary>
+        <details className="border-t border-ink-10 px-4 py-2 text-[11px]">
+          <summary className="cursor-pointer text-granite">Every field</summary>
           <table className="mt-2 w-full text-left">
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-ink-10">
               {live.rows.map((r) => (
                 <tr key={r.key}>
                   <td className="py-1 pr-3 font-mono">{r.key}</td>
-                  <td className="py-1 pr-3 text-slate-500">{r.model ?? "—"}</td>
+                  <td className="py-1 pr-3 text-granite">{r.model ?? "—"}</td>
                   <td className="py-1 pr-3">{r.outcome.replace("_", " ")}</td>
-                  <td className="py-1 pr-3 font-mono text-slate-500">{r.stage}</td>
+                  <td className="py-1 pr-3 font-mono text-granite">{r.stage}</td>
                   <td className="py-1 pr-3">read {r.read ?? "nothing"}</td>
                   <td className="py-1">expected {r.expected}</td>
                 </tr>
@@ -194,7 +194,7 @@ function Measured({ result }: { result: Evaluation }) {
 function Bar({ pct, tone }: { pct: number; tone: string }) {
   return (
     <div
-      className="h-1.5 w-full overflow-hidden rounded-full bg-slate-150"
+      className="h-1.5 w-full overflow-hidden rounded-full bg-bone"
       role="presentation"
     >
       <div
@@ -211,10 +211,10 @@ function MeasureRow({ measure }: { measure: Measure }) {
 
   const tone =
     measure.meets_target === null
-      ? { text: "text-slate-500", bar: "bg-slate-300", chip: "bg-slate-100 text-slate-600 ring-slate-200" }
+      ? { text: "text-granite", bar: "bg-taupe", chip: "bg-wash text-granite ring-ink-10" }
       : measure.meets_target
-        ? { text: "text-calculated", bar: "bg-emerald-500", chip: "bg-emerald-50 text-emerald-800 ring-emerald-200" }
-        : { text: "text-assumed", bar: "bg-amber-500", chip: "bg-amber-50 text-amber-800 ring-amber-200" };
+        ? { text: "text-calculated", bar: "bg-calculated-50", chip: "bg-calculated-5 text-calculated ring-emerald-200" }
+        : { text: "text-assumed", bar: "bg-assumed-50", chip: "bg-assumed-5 text-assumed ring-amber-200" };
 
   return (
     <li className="px-4 py-3.5">
@@ -230,7 +230,7 @@ function MeasureRow({ measure }: { measure: Measure }) {
               </span>
             )}
           </div>
-          <p className="mt-1 max-w-3xl text-[11px] leading-relaxed text-slate-600">
+          <p className="mt-1 max-w-3xl text-[11px] leading-relaxed text-granite">
             {measure.method}
           </p>
         </div>
@@ -242,11 +242,11 @@ function MeasureRow({ measure }: { measure: Measure }) {
             ) : (
               <>
                 {measure.value}
-                <span className="text-sm font-normal text-slate-400">%</span>
+                <span className="text-sm font-normal text-taupe">%</span>
               </>
             )}
           </p>
-          <p className="mt-0.5 text-[10px] tabular-nums text-slate-500">
+          <p className="mt-0.5 text-[10px] tabular-nums text-granite">
             {measure.denominator > 0
               ? `${measure.numerator} of ${measure.denominator} ${measure.basis}`
               : measure.basis}
@@ -264,9 +264,9 @@ function MeasureRow({ measure }: { measure: Measure }) {
           {measure.caveats.map((caveat, index) => (
             <li
               key={index}
-              className="flex gap-2 rounded bg-slate-50 px-2 py-1.5 text-[11px] leading-relaxed text-slate-600"
+              className="flex gap-2 rounded bg-wash px-2 py-1.5 text-[11px] leading-relaxed text-granite"
             >
-              <span aria-hidden className="text-slate-400">
+              <span aria-hidden className="text-taupe">
                 &middot;
               </span>
               <span>{caveat}</span>
@@ -280,16 +280,16 @@ function MeasureRow({ measure }: { measure: Measure }) {
           <button
             type="button"
             onClick={() => setOpen(!open)}
-            className="text-[11px] text-slate-500 underline-offset-2 hover:text-ink hover:underline"
+            className="text-[11px] text-granite underline-offset-2 hover:text-ink hover:underline"
           >
             {open ? "Hide" : "Show"} the figures behind this
           </button>
           {open && (
-            <dl className="mt-1.5 grid gap-x-6 gap-y-1 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] sm:grid-cols-2">
+            <dl className="mt-1.5 grid gap-x-6 gap-y-1 rounded border border-ink-10 bg-wash px-3 py-2 text-[11px] sm:grid-cols-2">
               {Object.entries(measure.detail).map(([key, value]) => (
                 <div key={key} className="flex justify-between gap-3">
-                  <dt className="text-slate-500">{key.replace(/_/g, " ")}</dt>
-                  <dd className="truncate text-right font-mono text-slate-700">
+                  <dt className="text-granite">{key.replace(/_/g, " ")}</dt>
+                  <dd className="truncate text-right font-mono text-ink">
                     {typeof value === "object"
                       ? JSON.stringify(value)
                       : String(value)}
@@ -310,35 +310,35 @@ const OUTCOMES: Record<
 > = {
   agree: {
     label: "agrees",
-    className: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+    className: "bg-calculated-5 text-calculated ring-emerald-200",
     title: "The system read what the annotator read.",
   },
   absent_both: {
     label: "absent in both",
-    className: "bg-slate-100 text-slate-600 ring-slate-200",
+    className: "bg-wash text-granite ring-ink-10",
     title:
       "The document does not state this, and the system did not claim it did.",
   },
   disagree: {
     label: "disagrees",
-    className: "bg-red-50 text-red-800 ring-red-200",
+    className: "bg-refused-5 text-refused ring-red-200",
     title: "Two different figures for one field. One of them is wrong.",
   },
   missed: {
     label: "missed",
-    className: "bg-amber-50 text-amber-800 ring-amber-200",
+    className: "bg-assumed-5 text-assumed ring-amber-200",
     title:
       "A person found this on the page and the system did not. Counted against accuracy.",
   },
   invented: {
     label: "invented",
-    className: "bg-red-50 text-red-800 ring-red-200",
+    className: "bg-refused-5 text-refused ring-red-200",
     title:
       "The system reported a figure where the annotator recorded the document as silent.",
   },
   unannotated: {
     label: "not scored",
-    className: "bg-slate-100 text-slate-500 ring-slate-200",
+    className: "bg-wash text-granite ring-ink-10",
     title: "No annotation covers this field, so it is scored neither way.",
   },
 };
@@ -377,7 +377,7 @@ function GoldSet({ gold }: { gold: GoldSetBody }) {
         <Mono>{gold.gold_digest}</Mono>
       }
     >
-      <div className="flex flex-wrap gap-1.5 border-b border-slate-100 px-4 py-2.5">
+      <div className="flex flex-wrap gap-1.5 border-b border-ink-10 px-4 py-2.5">
         <FilterChip
           label={`all ${gold.rows.length}`}
           active={filter === "all"}
@@ -397,7 +397,7 @@ function GoldSet({ gold }: { gold: GoldSetBody }) {
       {rows.length === 0 ? (
         <Empty>No field in this run has that outcome.</Empty>
       ) : (
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-ink-10">
           {rows.map((row) => (
             <GoldRowItem key={row.key} row={row} />
           ))}
@@ -426,7 +426,7 @@ function FilterChip({
       className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
         active
           ? "bg-ink text-white"
-          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+          : "bg-wash text-granite hover:bg-wash"
       }`}
     >
       {label}
@@ -441,7 +441,7 @@ function GoldRowItem({ row }: { row: GoldRow }) {
   return (
     <li className="px-4 py-2.5">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="font-mono text-[11px] text-slate-700">{row.key}</span>
+        <span className="font-mono text-[11px] text-ink">{row.key}</span>
         <span
           title={spec.title}
           className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset ${spec.className}`}
@@ -449,28 +449,28 @@ function GoldRowItem({ row }: { row: GoldRow }) {
           {spec.label}
         </span>
         {row.page !== null && (
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[11px] text-granite">
             {row.document || "source"} &middot; printed p.{row.page}
           </span>
         )}
         {row.annotator && (
-          <span className="text-[10px] text-slate-400">read by {row.annotator}</span>
+          <span className="text-[10px] text-taupe">read by {row.annotator}</span>
         )}
       </div>
 
       {(row.expected !== null || row.found !== null) && (
         <dl className="mt-1.5 flex flex-wrap gap-x-8 gap-y-1 text-[11px]">
           <div>
-            <dt className="inline text-slate-400">annotated </dt>
-            <dd className="inline tabular-nums text-slate-700">
+            <dt className="inline text-taupe">annotated </dt>
+            <dd className="inline tabular-nums text-ink">
               {row.expected ?? "nothing stated"}
             </dd>
           </div>
           <div>
-            <dt className="inline text-slate-400">system read </dt>
+            <dt className="inline text-taupe">system read </dt>
             <dd
               className={`inline tabular-nums ${
-                differs ? "font-semibold text-refused" : "text-slate-700"
+                differs ? "font-semibold text-refused" : "text-ink"
               }`}
             >
               {row.found ?? "nothing"}
@@ -480,19 +480,19 @@ function GoldRowItem({ row }: { row: GoldRow }) {
       )}
 
       {row.quote && (
-        <blockquote className="mt-1.5 border-l-2 border-slate-200 pl-2 text-[11px] italic leading-relaxed text-slate-600">
+        <blockquote className="mt-1.5 border-l-2 border-ink-10 pl-2 text-[11px] italic leading-relaxed text-granite">
           &ldquo;{row.quote}&rdquo;
         </blockquote>
       )}
 
       {row.note && (
-        <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
+        <p className="mt-1.5 text-[11px] leading-relaxed text-granite">
           {row.note}
         </p>
       )}
 
       {row.detail && row.outcome !== "agree" && row.outcome !== "absent_both" && (
-        <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">
+        <p className="mt-1.5 text-[11px] leading-relaxed text-granite">
           {row.detail}
         </p>
       )}

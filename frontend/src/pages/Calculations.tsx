@@ -56,15 +56,15 @@ export function Calculations({ runId }: { runId: string }) {
           {rows === null ? (
             <Spinner />
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-ink-10">
               {computed.map((metric) => (
                 <li key={metric.key}>
                   <button
                     onClick={() => open(metric.key)}
                     className={`block w-full px-4 py-2.5 text-left transition ${
                       lineage?.key === metric.key
-                        ? "bg-slate-100"
-                        : "hover:bg-slate-50"
+                        ? "bg-wash"
+                        : "hover:bg-wash"
                     }`}
                   >
                     <div className="flex items-baseline justify-between gap-3">
@@ -75,11 +75,11 @@ export function Calculations({ runId }: { runId: string }) {
                         {metric.display}
                       </span>
                     </div>
-                    <p className="mt-0.5 font-mono text-[10px] text-slate-500">
+                    <p className="mt-0.5 font-mono text-[10px] text-granite">
                       {metric.formula}
                     </p>
                     {metric.note && (
-                      <p className="mt-0.5 text-[11px] text-slate-500">
+                      <p className="mt-0.5 text-[11px] text-granite">
                         {metric.note}
                       </p>
                     )}
@@ -95,18 +95,18 @@ export function Calculations({ runId }: { runId: string }) {
             title={`Refused (${blocked.length})`}
             subtitle="A guard would not produce a figure. Each says what was missing rather than estimating."
           >
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-ink-10">
               {blocked.map((metric) => (
                 <li key={metric.key} className="px-4 py-2.5">
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="text-xs font-medium text-slate-600">
+                    <span className="text-xs font-medium text-granite">
                       {metric.label}
                     </span>
                     <span className="text-[11px] font-semibold text-refused">
                       blocked
                     </span>
                   </div>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
+                  <p className="mt-0.5 text-[11px] text-granite">
                     {metric.blocked_reason}
                   </p>
                 </li>
@@ -122,33 +122,33 @@ export function Calculations({ runId }: { runId: string }) {
             title={lineage.label}
             subtitle="Every input, back to the page it was read from"
           >
-            <div className="border-b border-slate-150 px-4 py-3">
+            <div className="border-b border-ink-10 px-4 py-3">
               <div className="flex items-baseline justify-between">
                 <ProvenanceLabel kind="calculated" />
                 <span className="font-mono text-base font-semibold tabular-nums text-calculated">
                   {lineage.display}
                 </span>
               </div>
-              <p className="mt-1 font-mono text-[11px] text-slate-600">
+              <p className="mt-1 font-mono text-[11px] text-granite">
                 {lineage.formula}
               </p>
               {lineage.value && (
-                <p className="mt-1 text-[11px] text-slate-500">
+                <p className="mt-1 text-[11px] text-granite">
                   unrounded <Mono>{lineage.value}</Mono>
                 </p>
               )}
             </div>
 
-            <ol className="divide-y divide-slate-100">
+            <ol className="divide-y divide-ink-10">
               {lineage.inputs.map((node) => (
                 <li key={node.key} className="px-4 py-2.5">
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="font-mono text-[11px] text-slate-600">
+                    <span className="font-mono text-[11px] text-granite">
                       {node.key}
                     </span>
                     <span className="font-mono text-xs font-semibold tabular-nums text-ink">
                       {node.value}
-                      <span className="ml-1 font-normal text-slate-500">
+                      <span className="ml-1 font-normal text-granite">
                         {node.unit}
                       </span>
                     </span>
@@ -157,7 +157,7 @@ export function Calculations({ runId }: { runId: string }) {
                     <ProvenanceLabel
                       kind={node.origin === "reviewer" ? "assumed" : node.origin === "derived" ? "calculated" : "extracted"}
                     />
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-[11px] text-granite">
                       {node.origin === "reviewer"
                         ? `decided by ${node.reviewer}`
                         : node.origin === "derived"
@@ -171,12 +171,12 @@ export function Calculations({ runId }: { runId: string }) {
                     </p>
                   )}
                   {node.quote && (
-                    <p className="mt-1 text-[11px] italic text-slate-500">
+                    <p className="mt-1 text-[11px] italic text-granite">
                       &ldquo;{node.quote.slice(0, 180)}&rdquo;
                     </p>
                   )}
                   {node.rationale && (
-                    <p className="mt-1 text-[11px] text-slate-600">
+                    <p className="mt-1 text-[11px] text-granite">
                       {node.rationale}
                     </p>
                   )}
@@ -191,7 +191,7 @@ export function Calculations({ runId }: { runId: string }) {
                           bbox: node.bbox,
                         })
                       }
-                      className="mt-1 text-[11px] text-slate-500 underline-offset-2 hover:text-ink hover:underline"
+                      className="mt-1 text-[11px] text-granite underline-offset-2 hover:text-ink hover:underline"
                     >
                       Show the page
                     </button>
@@ -199,7 +199,7 @@ export function Calculations({ runId }: { runId: string }) {
                 </li>
               ))}
             </ol>
-            <dl className="space-y-1 border-t border-slate-150 px-4 py-3 text-[11px] text-slate-600">
+            <dl className="space-y-1 border-t border-ink-10 px-4 py-3 text-[11px] text-granite">
               <div>
                 Evidence version <Mono>{lineage.evidence_hash.slice(0, 12)}</Mono>
                 {lineage.decision_date && `, as known on ${lineage.decision_date}`}
@@ -220,7 +220,7 @@ export function Calculations({ runId }: { runId: string }) {
           </Card>
         ) : (
           <Card>
-            <p className="px-4 py-8 text-center text-sm text-slate-500">
+            <p className="px-4 py-8 text-center text-sm text-granite">
               Select a metric to walk it back to its sources.
             </p>
           </Card>

@@ -102,12 +102,12 @@ export function Audit({ runId }: { runId: string }) {
                 ? `Intact — ${chain.length} events`
                 : `Broken at event ${chain.broken_at}`}
               {verifiedAt && (
-                <span className="ml-2 font-normal text-slate-500">
+                <span className="ml-2 font-normal text-granite">
                   (checked at {verifiedAt})
                 </span>
               )}
             </p>
-            <p className="mt-0.5 text-slate-600">{chain.detail}</p>
+            <p className="mt-0.5 text-granite">{chain.detail}</p>
           </div>
         )}
       </Card>
@@ -121,19 +121,19 @@ export function Audit({ runId }: { runId: string }) {
         ) : rows.length === 0 ? (
           <Empty>No events have been recorded for this run.</Empty>
         ) : (
-          <ol className="divide-y divide-slate-100">
+          <ol className="divide-y divide-ink-10">
             {rows.map((row) => (
               <li
                 key={row.seq}
                 className={
                   chain && !chain.intact && chain.broken_at === row.seq
-                    ? "bg-red-50"
+                    ? "bg-refused-5"
                     : undefined
                 }
               >
                 <div className="flex gap-4 px-4 py-3">
                   <div className="w-10 shrink-0 text-right">
-                    <span className="font-mono text-[11px] text-slate-400">
+                    <span className="font-mono text-[11px] text-taupe">
                       {row.seq}
                     </span>
                   </div>
@@ -142,12 +142,12 @@ export function Audit({ runId }: { runId: string }) {
                       <span className="text-xs font-medium text-ink">
                         {row.action}
                       </span>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-[11px] text-granite">
                         <span
                           className={
                             row.actor_kind === "human"
                               ? "font-medium text-extracted"
-                              : "text-slate-500"
+                              : "text-granite"
                           }
                         >
                           {row.actor}
@@ -156,25 +156,25 @@ export function Audit({ runId }: { runId: string }) {
                       </span>
                     </div>
                     {row.subject && (
-                      <p className="mt-0.5 text-[11px] text-slate-600">
+                      <p className="mt-0.5 text-[11px] text-granite">
                         {row.subject}
                       </p>
                     )}
                     {(row.before_value || row.after_value) && (
-                      <p className="mt-1 font-mono text-[11px] text-slate-600">
+                      <p className="mt-1 font-mono text-[11px] text-granite">
                         {row.before_value ?? "—"} &rarr;{" "}
                         {row.after_value ?? "—"}
                       </p>
                     )}
                     {row.reason && (
-                      <p className="mt-1 text-[11px] italic text-slate-600">
+                      <p className="mt-1 text-[11px] italic text-granite">
                         {row.reason}
                       </p>
                     )}
                     <p className="mt-1 flex flex-wrap gap-2 text-[10px]">
-                      <span className="text-slate-400">prev</span>
+                      <span className="text-taupe">prev</span>
                       <Mono>{row.prev_hash.slice(0, 10)}</Mono>
-                      <span className="text-slate-400">this</span>
+                      <span className="text-taupe">this</span>
                       <Mono>{row.entry_hash.slice(0, 10)}</Mono>
                     </p>
                   </div>

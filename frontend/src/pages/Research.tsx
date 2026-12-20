@@ -101,7 +101,7 @@ export function Research({ runId }: { runId: string }) {
         title="IPO Research is switched off on this installation"
         subtitle="An optional feature. Everything else in Prospect works unchanged either way."
       >
-        <div className="space-y-3 px-4 py-4 text-sm text-slate-600">
+        <div className="space-y-3 px-4 py-4 text-sm text-granite">
           <p>{status.reason}</p>
           <p>
             To turn it on, set <Mono>RAG_ENABLED=true</Mono> and restart the
@@ -109,7 +109,7 @@ export function Research({ runId }: { runId: string }) {
             flag, <Mono>RAG_DENSE_ENABLED</Mono>, and needs an embedding
             provider that this deployment does not have.
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-granite">
             It is off by default deliberately. The appraisal — extraction,
             verification, calculation, the decision — does not use retrieval
             and must not appear to depend on it.
@@ -132,7 +132,7 @@ export function Research({ runId }: { runId: string }) {
           </Button>
         }
       >
-        <dl className="grid grid-cols-2 divide-x divide-slate-150 border-b border-slate-150 sm:grid-cols-5">
+        <dl className="grid grid-cols-2 divide-x divide-ink-10 border-b border-ink-10 sm:grid-cols-5">
           <Stat label="Passages indexed" value={status.index.chunks} />
           <Stat label="Documents" value={status.index.documents.length} />
           <Stat
@@ -153,14 +153,14 @@ export function Research({ runId }: { runId: string }) {
           />
         </dl>
 
-        <div className="space-y-2 px-4 py-3 text-xs text-slate-600">
+        <div className="space-y-2 px-4 py-3 text-xs text-granite">
           <p>
             <span className="font-semibold text-ink">Dense half:</span>{" "}
             {status.index.dense}. Where it has not run, every result below is
             BM25 plus a deterministic reranker, and the hybrid is one half.
           </p>
           {withheld.length > 0 && (
-            <p className="text-amber-800">
+            <p className="text-assumed">
               <span className="font-semibold">Withheld from you:</span>{" "}
               {withheld
                 .map(([reason, count]) => `${count} passage(s) — ${reason.replace(/_/g, " ")}`)
@@ -170,14 +170,14 @@ export function Research({ runId }: { runId: string }) {
             </p>
           )}
           {status.index.documents_skipped.length > 0 && (
-            <p className="text-amber-800">
+            <p className="text-assumed">
               <span className="font-semibold">Not indexed:</span>{" "}
               {status.index.documents_skipped
                 .map((d) => `${d.file_name} (${d.reason})`)
                 .join("; ")}
             </p>
           )}
-          <p className="font-mono text-[10px] text-slate-400">
+          <p className="font-mono text-[10px] text-taupe">
             {status.config.index_version}
           </p>
         </div>
@@ -191,7 +191,7 @@ export function Research({ runId }: { runId: string }) {
               onChange={(e) => setQuestion(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && ask(question)}
               placeholder="What does the company disclose about&hellip;"
-              className="flex-1 rounded border border-slate-300 px-3 py-1.5 text-sm"
+              className="flex-1 rounded border border-ink-15 px-3 py-1.5 text-sm"
             />
             <Button
               variant="primary"
@@ -202,14 +202,14 @@ export function Research({ runId }: { runId: string }) {
             </Button>
           </div>
 
-          <label className="mt-2 flex items-center gap-2 text-xs text-slate-600">
+          <label className="mt-2 flex items-center gap-2 text-xs text-granite">
             <input
               type="checkbox"
               checked={synthesise}
               onChange={(e) => setSynthesise(e.target.checked)}
             />
             Ask the reader to write a short answer from the passages
-            <span className="text-slate-400">
+            <span className="text-taupe">
               (off by default: the passages alone need no model and invent
               nothing; a written answer is checked sentence by sentence and
               anything unsupported is struck out)
@@ -224,7 +224,7 @@ export function Research({ runId }: { runId: string }) {
                   setQuestion(example);
                   ask(example);
                 }}
-                className="rounded border border-slate-200 px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-50"
+                className="rounded border border-ink-10 px-2 py-1 text-[11px] text-granite hover:bg-wash"
               >
                 {example}
               </button>
@@ -258,14 +258,14 @@ function Answer({
   return (
     <div className="space-y-4">
       {answer.deferred_to && (
-        <div className="rounded border border-amber-300 bg-amber-50 px-4 py-3">
-          <p className="text-xs font-semibold text-amber-900">
+        <div className="rounded border border-assumed-25 bg-assumed-5 px-4 py-3">
+          <p className="text-xs font-semibold text-assumed">
             This question is answered on the{" "}
             {answer.deferred_to.screens.join(" and ")} screen
             {answer.deferred_to.screens.length > 1 ? "s" : ""}, not here.
           </p>
-          <p className="mt-1 text-xs text-amber-900">{answer.deferred_to.why}</p>
-          <p className="mt-1 text-[11px] text-amber-800">
+          <p className="mt-1 text-xs text-assumed">{answer.deferred_to.why}</p>
+          <p className="mt-1 text-[11px] text-assumed">
             Routed to <Mono>{answer.deferred_to.route}</Mono> &mdash;{" "}
             {answer.deferred_to.where}. The passages below are context for that
             figure, not the figure.
@@ -286,8 +286,8 @@ function Answer({
           <span
             className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
               abstained
-                ? "bg-amber-100 text-amber-800"
-                : "bg-slate-100 text-slate-600"
+                ? "bg-assumed-15 text-assumed"
+                : "bg-wash text-granite"
             }`}
           >
             {answer.state}
@@ -295,12 +295,12 @@ function Answer({
         }
       >
         <div className="space-y-3 px-4 py-3">
-          <p className="whitespace-pre-wrap text-sm text-slate-700">
+          <p className="whitespace-pre-wrap text-sm text-ink">
             {answer.answer}
           </p>
 
           {answer.grounding && (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-granite">
               Grounding: {answer.grounding.supported} of{" "}
               {answer.grounding.supported + answer.grounding.unsupported}{" "}
               sentence(s) had every figure present in the evidence
@@ -311,15 +311,15 @@ function Answer({
           )}
 
           {answer.removed_sentences.length > 0 && (
-            <div className="rounded border border-red-200 bg-red-50 px-3 py-2">
-              <p className="text-xs font-semibold text-red-800">
+            <div className="rounded border border-refused-25 bg-refused-5 px-3 py-2">
+              <p className="text-xs font-semibold text-refused">
                 {answer.removed_sentences.length} sentence(s) were removed
                 before you saw them: a figure in each appears in none of the
                 evidence the reader was given.
               </p>
               <ul className="mt-1 space-y-1">
                 {answer.removed_sentences.map((sentence) => (
-                  <li key={sentence} className="text-xs italic text-red-700 line-through">
+                  <li key={sentence} className="text-xs italic text-refused line-through">
                     {sentence}
                   </li>
                 ))}
@@ -330,7 +330,7 @@ function Answer({
           {answer.conflicts.map((conflict) => (
             <div
               key={conflict.documents.join("|")}
-              className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+              className="rounded border border-assumed-25 bg-assumed-5 px-3 py-2 text-xs text-assumed"
             >
               <span className="font-semibold">
                 {conflict.documents.join(" and ")}
@@ -340,43 +340,43 @@ function Answer({
           ))}
 
           {answer.warnings.map((warning) => (
-            <p key={warning} className="text-xs text-amber-800">
+            <p key={warning} className="text-xs text-assumed">
               {warning}
             </p>
           ))}
 
           {plan && (
-            <details className="text-xs text-slate-500">
+            <details className="text-xs text-granite">
               <summary className="cursor-pointer">
                 How this question was read
               </summary>
-              <dl className="mt-2 space-y-1 border-l-2 border-slate-150 pl-3">
+              <dl className="mt-2 space-y-1 border-l-2 border-ink-10 pl-3">
                 <div>
-                  <dt className="inline text-slate-400">Intent: </dt>
+                  <dt className="inline text-taupe">Intent: </dt>
                   <dd className="inline">{plan.intent}</dd>
                 </div>
                 <div>
-                  <dt className="inline text-slate-400">Route: </dt>
+                  <dt className="inline text-taupe">Route: </dt>
                   <dd className="inline">{plan.route}</dd>
                 </div>
                 {plan.periods.length > 0 && (
                   <div>
-                    <dt className="inline text-slate-400">Periods: </dt>
+                    <dt className="inline text-taupe">Periods: </dt>
                     <dd className="inline">{plan.periods.join(", ")}</dd>
                   </div>
                 )}
                 {plan.expansions.length > 0 && (
                   <div>
-                    <dt className="inline text-slate-400">Also searched: </dt>
+                    <dt className="inline text-taupe">Also searched: </dt>
                     <dd className="inline">{plan.expansions.join("; ")}</dd>
                   </div>
                 )}
                 {plan.notes.map((note) => (
-                  <p key={note} className="text-slate-500">
+                  <p key={note} className="text-granite">
                     {note}
                   </p>
                 ))}
-                <p className="font-mono text-[10px] text-slate-400">
+                <p className="font-mono text-[10px] text-taupe">
                   {Object.entries(answer.retrieval?.timings_ms ?? {})
                     .map(([stage, ms]) => `${stage} ${ms}ms`)
                     .join(" \u00b7 ")}
@@ -398,7 +398,7 @@ function Answer({
               statement that they are silent.
             </Empty>
           ) : (
-            <ul className="divide-y divide-slate-150">
+            <ul className="divide-y divide-ink-10">
               {answer.evidence.map((item, index) => (
                 <Passage
                   key={item.chunk_id}
@@ -413,7 +413,7 @@ function Answer({
           )}
         </Card>
 
-        <div className="rounded-lg border border-slate-200 bg-white shadow-sm lg:sticky lg:top-14 lg:h-[calc(100vh-5rem)]">
+        <div className="rounded-control border border-ink-10 bg-raised shadow-sm lg:sticky lg:top-14 lg:h-[calc(100vh-5rem)]">
           <PageViewer citation={shown} />
         </div>
       </div>
@@ -446,39 +446,39 @@ function Passage({
             bbox: null,
           })
         }
-        className={`w-full px-4 py-3 text-left hover:bg-slate-50 ${
-          selected ? "bg-slate-50" : ""
+        className={`w-full px-4 py-3 text-left hover:bg-wash ${
+          selected ? "bg-wash" : ""
         }`}
       >
         <p className="flex flex-wrap items-baseline gap-2">
-          <span className="font-mono text-[10px] text-slate-400">{rank}</span>
+          <span className="font-mono text-[10px] text-taupe">{rank}</span>
           <span className="text-xs font-medium text-ink">{c.file_name}</span>
-          <span className="text-[11px] text-slate-500">page {c.page}</span>
+          <span className="text-[11px] text-granite">page {c.page}</span>
           {c.section && (
-            <span className="text-[11px] text-slate-400">{c.section}</span>
+            <span className="text-[11px] text-taupe">{c.section}</span>
           )}
           {above && (
-            <span className="rounded bg-amber-100 px-1 text-[10px] text-amber-800">
+            <span className="rounded bg-assumed-15 px-1 text-[10px] text-assumed">
               {c.confidentiality} — not sent to any model
             </span>
           )}
           {c.table_id && (
-            <span className="rounded bg-slate-100 px-1 text-[10px] text-slate-600">
+            <span className="rounded bg-wash px-1 text-[10px] text-granite">
               table{c.row_label ? `: ${c.row_label}` : ""}
             </span>
           )}
           {c.is_scanned && (
-            <span className="rounded bg-amber-100 px-1 text-[10px] text-amber-800">
+            <span className="rounded bg-assumed-15 px-1 text-[10px] text-assumed">
               scanned
               {c.ocr_confidence !== null &&
                 ` ${(c.ocr_confidence * 100).toFixed(0)}%`}
             </span>
           )}
         </p>
-        <p className="mt-1.5 line-clamp-6 whitespace-pre-wrap text-xs text-slate-600">
+        <p className="mt-1.5 line-clamp-6 whitespace-pre-wrap text-xs text-granite">
           {item.text}
         </p>
-        <p className="mt-1 font-mono text-[10px] text-slate-400">
+        <p className="mt-1 font-mono text-[10px] text-taupe">
           {Object.entries(item.ranks)
             .map(([retriever, position]) => `${retriever} #${position}`)
             .join(" \u00b7 ")}

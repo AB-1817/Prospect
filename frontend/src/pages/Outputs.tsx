@@ -128,7 +128,7 @@ export function Outputs({
         }
       >
         {summary && (
-          <dl className="grid grid-cols-2 divide-x divide-slate-150 border-b border-slate-150 sm:grid-cols-4">
+          <dl className="grid grid-cols-2 divide-x divide-ink-10 border-b border-ink-10 sm:grid-cols-4">
             <Stat label="Verified inputs" value={summary.facts} />
             <Stat
               label="Metrics computed"
@@ -158,7 +158,7 @@ export function Outputs({
             <p className="font-semibold">
               Reconciliation: {result.reconcile.status}
             </p>
-            <p className="mt-0.5 text-slate-600">{result.reconcile.summary}</p>
+            <p className="mt-0.5 text-granite">{result.reconcile.summary}</p>
           </div>
         )}
       </Card>
@@ -176,12 +176,12 @@ export function Outputs({
                 Blocked: {ready.blockers.length} item
                 {ready.blockers.length === 1 ? "" : "s"} to close first
               </p>
-              <ul className="divide-y divide-slate-100 pb-1 text-xs">
+              <ul className="divide-y divide-ink-10 pb-1 text-xs">
                 {ready.blockers.map((b) => (
                   <li key={`${b.kind}-${b.key}`} className="px-4 py-2">
                     <span className="font-medium text-ink">{b.title}</span>
-                    <span className="block text-[11px] text-slate-600">{b.detail}</span>
-                    <span className="block text-[11px] text-slate-500">
+                    <span className="block text-[11px] text-granite">{b.detail}</span>
+                    <span className="block text-[11px] text-granite">
                       {b.can_sign_off
                         ? "A reviewer can sign this off on the Policy screen."
                         : "This must be fixed; it cannot be signed off."}
@@ -195,14 +195,14 @@ export function Outputs({
               Draft v{ready.draft?.version} is ready for an approver.
             </p>
           )}
-          <div className="border-t border-slate-150 px-4 py-3 text-xs">
+          <div className="border-t border-ink-10 px-4 py-3 text-xs">
             {ready.you_may_approve && ready.draft ? (
               <div className="flex gap-2">
                 <input
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="What you read and why you approve it"
-                  className="flex-1 rounded border border-slate-300 px-2 py-1"
+                  className="flex-1 rounded border border-ink-15 px-2 py-1"
                 />
                 <Button
                   variant="primary"
@@ -213,7 +213,7 @@ export function Outputs({
                 </Button>
               </div>
             ) : (
-              <p className="text-slate-600">
+              <p className="text-granite">
                 You cannot approve this release
                 {ready.why_not ? `: ${ready.why_not}` : ""}.
               </p>
@@ -233,7 +233,7 @@ export function Outputs({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-150 text-[11px] uppercase tracking-wide text-slate-500">
+              <thead className="border-b border-ink-10 text-[11px] uppercase tracking-wide text-granite">
                 <tr>
                   <th className="px-4 py-2 font-medium">Document</th>
                   <th className="px-4 py-2 font-medium text-right">Version</th>
@@ -243,14 +243,14 @@ export function Outputs({
                   <th className="px-4 py-2" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-ink-10">
                 {rows.map((row) => (
                   <tr
                     key={row.id}
                     className={
                       latest.get(row.kind)?.id === row.id
-                        ? "bg-white"
-                        : "bg-slate-50/50 text-slate-500"
+                        ? "bg-raised"
+                        : "bg-wash/50 text-granite"
                     }
                   >
                     <td className="px-4 py-2 font-medium text-ink">
@@ -268,7 +268,7 @@ export function Outputs({
                     </td>
                     <td className="px-4 py-2">
                       {row.kind !== "working" ? (
-                        <span className="text-slate-400">&mdash;</span>
+                        <span className="text-taupe">&mdash;</span>
                       ) : row.reconciled ? (
                         <span className="text-calculated">
                           {row.reconcile_report
@@ -298,14 +298,14 @@ export function Outputs({
             </table>
           </div>
         )}
-        <p className="border-t border-slate-150 px-4 py-2 text-[11px] text-slate-500">
+        <p className="border-t border-ink-10 px-4 py-2 text-[11px] text-granite">
           A file whose bytes no longer match the checksum recorded at release is
           not served. It has been changed outside the system.
         </p>
       </Card>
 
       <Card title="What the note will not contain">
-        <ul className="space-y-1.5 px-4 py-3 text-[11px] text-slate-600">
+        <ul className="space-y-1.5 px-4 py-3 text-[11px] text-granite">
           <li>
             A recommendation. The section is present, labelled, and empty. The
             committee writes it.

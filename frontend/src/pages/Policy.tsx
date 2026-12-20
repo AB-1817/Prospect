@@ -84,7 +84,7 @@ export function Policy({
         {rows === null ? (
           <Spinner />
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-ink-10">
             {rows.map((check) => (
               <Check
                 key={check.rule_id}
@@ -104,22 +104,22 @@ export function Policy({
         {exceptions.length === 0 ? (
           <Empty>Nothing is outstanding in this run.</Empty>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-ink-10">
             {(["high", "medium", "low"] as const).map((severity) =>
               bySeverity[severity].length === 0 ? null : (
                 <div key={severity}>
                   <p
                     className={`px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide ${
                       severity === "high"
-                        ? "bg-red-50 text-red-800"
+                        ? "bg-refused-5 text-refused"
                         : severity === "medium"
-                          ? "bg-amber-50 text-amber-800"
-                          : "bg-slate-100 text-slate-600"
+                          ? "bg-assumed-5 text-assumed"
+                          : "bg-wash text-granite"
                     }`}
                   >
                     {severity} &middot; {bySeverity[severity].length}
                   </p>
-                  <ul className="divide-y divide-slate-100">
+                  <ul className="divide-y divide-ink-10">
                     {bySeverity[severity].map((row, index) => (
                       <li key={`${row.subject}-${index}`} className="px-4 py-2.5">
                         <div className="flex items-baseline justify-between gap-3">
@@ -128,10 +128,10 @@ export function Policy({
                           </span>
                           <Mono>{row.category.replace(/_/g, " ")}</Mono>
                         </div>
-                        <p className="mt-1 text-[11px] text-slate-600">
+                        <p className="mt-1 text-[11px] text-granite">
                           {row.detail}
                         </p>
-                        <p className="mt-1 text-[11px] text-slate-500">
+                        <p className="mt-1 text-[11px] text-granite">
                           <span className="font-medium">To do: </span>
                           {row.action}
                         </p>
@@ -180,7 +180,7 @@ function Check({
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h3 className="text-xs font-semibold text-ink">{check.name}</h3>
-          <p className="mt-0.5 text-[11px] text-slate-500">
+          <p className="mt-0.5 text-[11px] text-granite">
             clause {check.clause}
           </p>
         </div>
@@ -189,31 +189,31 @@ function Check({
 
       <dl className="mt-2 grid grid-cols-3 gap-4 text-[11px]">
         <div>
-          <dt className="text-slate-400">Threshold</dt>
-          <dd className="tabular-nums text-slate-700">
+          <dt className="text-taupe">Threshold</dt>
+          <dd className="tabular-nums text-ink">
             {check.threshold ?? "—"}
           </dd>
         </div>
         <div>
-          <dt className="text-slate-400">Actual</dt>
-          <dd className="tabular-nums text-slate-700">
+          <dt className="text-taupe">Actual</dt>
+          <dd className="tabular-nums text-ink">
             {check.actual ?? "—"}
           </dd>
         </div>
         <div>
-          <dt className="text-slate-400">Headroom</dt>
-          <dd className="tabular-nums text-slate-700">
+          <dt className="text-taupe">Headroom</dt>
+          <dd className="tabular-nums text-ink">
             {check.headroom ?? "—"}
           </dd>
         </div>
       </dl>
 
-      <p className="mt-2 text-[11px] leading-relaxed text-slate-600">
+      <p className="mt-2 text-[11px] leading-relaxed text-granite">
         {check.reason}
       </p>
 
       {check.reviewer_note && (
-        <p className="mt-2 rounded bg-slate-50 px-2 py-1.5 text-[11px] text-slate-700">
+        <p className="mt-2 rounded bg-wash px-2 py-1.5 text-[11px] text-ink">
           <span className="font-medium">Signed off by {check.signed_off_by}: </span>
           {check.reviewer_note}
         </p>
@@ -279,7 +279,7 @@ function SignOff({
                 onChange={(e) => setNote(e.target.value)}
                 rows={2}
                 placeholder="What you confirmed, and how. Recorded against your name."
-                className="w-full rounded border border-slate-300 px-2 py-1 text-xs"
+                className="w-full rounded border border-ink-15 px-2 py-1 text-xs"
               />
               {error && (
                 <div className="mt-2">

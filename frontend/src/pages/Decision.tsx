@@ -20,7 +20,7 @@ import type {
 } from "../lib/types";
 import { Button, Card, Empty, ErrorNote, Spinner } from "../components/primitives";
 
-const input = "rounded border border-slate-300 px-2 py-1 text-xs";
+const input = "rounded border border-ink-15 px-2 py-1 text-xs";
 
 /** How a figure was arrived at, in words a reader does not have to decode. */
 const BASIS: Record<string, string> = {
@@ -117,7 +117,7 @@ function Dates({ runId, onChange }: { runId: string; onChange: () => void }) {
       error={error}
       waiting={!data}
       right={
-        <span className="flex items-center gap-1 text-[11px] text-slate-500">
+        <span className="flex items-center gap-1 text-[11px] text-granite">
           <input type="date" aria-label="First date" value={from} className={input}
             onChange={(e) => e.target.value && setFrom(e.target.value)} />
           and
@@ -128,7 +128,7 @@ function Dates({ runId, onChange }: { runId: string; onChange: () => void }) {
     >
       {data && (
         <>
-          <div className="grid divide-x divide-slate-150 sm:grid-cols-2">
+          <div className="grid divide-x divide-ink-10 sm:grid-cols-2">
             {data.views.map((view) => (
               <div key={view.as_of} className="px-4 py-3 text-xs">
                 <p className="font-semibold text-ink">
@@ -137,11 +137,11 @@ function Dates({ runId, onChange }: { runId: string; onChange: () => void }) {
                     <span className="ml-2 font-normal text-calculated">decision date</span>
                   )}
                 </p>
-                <p className="mt-1 text-slate-600">
+                <p className="mt-1 text-granite">
                   {view.facts} facts, {view.metrics_computed} metrics
                 </p>
-                <p className="mt-2 text-[11px] text-slate-500">Left out:</p>
-                <ul className="text-[11px] text-slate-600">
+                <p className="mt-2 text-[11px] text-granite">Left out:</p>
+                <ul className="text-[11px] text-granite">
                   {view.documents.filter((d) => !d.used).map((d) => (
                     <li key={d.file_name}>
                       {d.file_name}:{" "}
@@ -153,7 +153,7 @@ function Dates({ runId, onChange }: { runId: string; onChange: () => void }) {
             ))}
           </div>
           {change && (
-            <p className="border-t border-slate-150 px-4 py-2 text-[11px] text-slate-600">
+            <p className="border-t border-ink-10 px-4 py-2 text-[11px] text-granite">
               Known only by {change.to}:{" "}
               {Object.keys(change.added).length === 0 && Object.keys(change.changed).length === 0
                 ? "nothing new."
@@ -166,7 +166,7 @@ function Dates({ runId, onChange }: { runId: string; onChange: () => void }) {
             </p>
           )}
           {canReview && (
-            <div className="flex flex-wrap items-center gap-2 border-t border-slate-150 px-4 py-2 text-[11px]">
+            <div className="flex flex-wrap items-center gap-2 border-t border-ink-10 px-4 py-2 text-[11px]">
               Decision date
               <input type="date" aria-label="Decision date" value={date} className={input}
                 onChange={(e) => setDate(e.target.value)} />
@@ -195,8 +195,8 @@ function Group({ runId }: { runId: string }) {
   const { data, error } = useLoad<GroupNote>(`/api/runs/${runId}/entities`);
   if (error || !data) return null;
   return (
-    <div className="border-t border-slate-150 px-4 py-2 text-[11px]">
-      <p className="text-slate-600">
+    <div className="border-t border-ink-10 px-4 py-2 text-[11px]">
+      <p className="text-granite">
         <span className="font-medium">The group, by name:</span>{" "}
         {data.entities.map((e) => `${e.name} (${e.role}, p.${e.page ?? "—"})`).join("; ")}
         {data.group_companies.page ? (
@@ -224,7 +224,7 @@ function Exposure({ runId }: { runId: string }) {
       error={error}
       waiting={!data}
       right={
-        <span className="flex items-center gap-2 text-[11px] text-slate-500">
+        <span className="flex items-center gap-2 text-[11px] text-granite">
           Bid, ₹ crore
           <input value={bid} inputMode="decimal" aria-label="Bid in crore"
             onChange={(e) => setBid(e.target.value)}
@@ -237,7 +237,7 @@ function Exposure({ runId }: { runId: string }) {
       {data && (
         <>
           {data.simulated && (
-            <p className="bg-amber-50 px-4 py-2 text-[11px] text-amber-900">
+            <p className="bg-assumed-5 px-4 py-2 text-[11px] text-assumed">
               <strong>Partly simulated.</strong> {data.position_label || "The bank position"}
               {data.position_as_of && ` (as at ${data.position_as_of})`}. What the bank has
               already put into the capital market is not public and is invented here; the
@@ -254,15 +254,15 @@ function Exposure({ runId }: { runId: string }) {
                 : `${crore(data.bid_cr)} is inside every limit`}
           </p>
           {data.maximum_bid && limit && (
-            <p className="px-4 pb-3 text-[11px] text-slate-600">
+            <p className="px-4 pb-3 text-[11px] text-granite">
               The largest bid allowed is {data.maximum_bid.lots} lots (
               {Number(data.maximum_bid.shares).toLocaleString("en-IN")} shares,{" "}
               {crore(data.maximum_bid.value_cr)}), set by: {limit.name}.
             </p>
           )}
-          <div className="overflow-x-auto border-t border-slate-150">
+          <div className="overflow-x-auto border-t border-ink-10">
             <table className="w-full text-left text-xs">
-              <thead className="text-[11px] text-slate-500">
+              <thead className="text-[11px] text-granite">
                 <tr>
                   <th className="px-4 py-2 font-medium">Limit</th>
                   <th className="px-4 py-2 text-right font-medium">Ceiling</th>
@@ -271,12 +271,12 @@ function Exposure({ runId }: { runId: string }) {
                   <th className="px-4 py-2 font-medium">Result</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 tabular-nums">
+              <tbody className="divide-y divide-ink-10 tabular-nums">
                 {data.limits.map((l) => (
                   <tr key={l.id}>
                     <td className="px-4 py-2">
                       <span className="text-ink">{l.name}</span>
-                      <span className="block text-[11px] text-slate-500">
+                      <span className="block text-[11px] text-granite">
                         {l.kind === "regulatory"
                           ? `RBI${l.clause ? ` ${l.clause}` : ""}`
                           : "Bank policy"}{" "}
@@ -300,9 +300,9 @@ function Exposure({ runId }: { runId: string }) {
               </tbody>
             </table>
           </div>
-          <div className="border-t border-slate-150 px-4 py-2 text-[11px]">
+          <div className="border-t border-ink-10 px-4 py-2 text-[11px]">
             {data.regulation_confirmed ? (
-              <p className="text-slate-600">
+              <p className="text-granite">
                 <span className="text-calculated">Checked against the circular</span>
                 {data.confirmed_on && ` on ${data.confirmed_on}`}: {data.citation.title},{" "}
                 {data.citation.reference}
@@ -319,7 +319,7 @@ function Exposure({ runId }: { runId: string }) {
             {Object.entries(data.position_provenance ?? {})
               .filter(([, p]) => p.working)
               .map(([key, p]) => (
-                <p key={key} className="mt-1 text-slate-500">
+                <p key={key} className="mt-1 text-granite">
                   <span className="font-mono">{key}</span>: {p.working}
                 </p>
               ))}
@@ -345,31 +345,31 @@ function Risks({ runId }: { runId: string }) {
       waiting={!data}
     >
       {data && (
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-ink-10">
           {data.flags.map((f) => (
             <li key={f.key} className="px-4 py-3 text-xs">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="font-medium text-ink">{f.title}</span>
-                <span className={f.status === "raised" ? "text-assumed" : f.status === "clear" ? "text-calculated" : "text-slate-500"}>
+                <span className={f.status === "raised" ? "text-assumed" : f.status === "clear" ? "text-calculated" : "text-granite"}>
                   {f.status === "raised" ? `raised, ${f.attention}` : f.status.replace("_", " ")}
                 </span>
               </div>
-              <p className="mt-1 text-slate-600">{f.finding}</p>
+              <p className="mt-1 text-granite">{f.finding}</p>
               {f.threshold && f.status === "not_assessed" && (
-                <p className="mt-0.5 text-[11px] text-slate-500">{f.threshold}</p>
+                <p className="mt-0.5 text-[11px] text-granite">{f.threshold}</p>
               )}
               {f.status === "raised" && (
-                <ul className="mt-1 list-disc pl-5 text-slate-700">
+                <ul className="mt-1 list-disc pl-5 text-ink">
                   {f.questions.map((q) => <li key={q}>{q}</li>)}
                 </ul>
               )}
               {f.inputs.length > 0 && (
-                <p className="mt-1 text-[11px] text-slate-500">
+                <p className="mt-1 text-[11px] text-granite">
                   {f.formula}. From{" "}
                   {f.inputs.map((i) => `${i.label} ${i.value} (p.${i.page ?? "—"})`).join(", ")}
                 </p>
               )}
-              {f.caveat && <p className="mt-1 text-[11px] text-slate-500">{f.caveat}</p>}
+              {f.caveat && <p className="mt-1 text-[11px] text-granite">{f.caveat}</p>}
             </li>
           ))}
         </ul>
@@ -407,7 +407,7 @@ function Explain({ runId }: { runId: string }) {
           <p className={data.kind === "contradiction" ? "text-refused" : "text-ink"}>
             {data.detail}
           </p>
-          <ul className="mt-2 space-y-1 text-[11px] text-slate-600">
+          <ul className="mt-2 space-y-1 text-[11px] text-granite">
             {data.definitions.map((d) => (
               <li key={d.key}>
                 <span className="font-mono text-ink">{Number(d.value).toFixed(2)}</span>{" "}
@@ -478,12 +478,12 @@ function Lifecycle({ runId }: { runId: string }) {
             <ol className="space-y-1.5">
               {data.events.map((e) => (
                 <li key={e.label} className="flex gap-3">
-                  <span className="w-24 shrink-0 font-mono text-slate-500">
+                  <span className="w-24 shrink-0 font-mono text-granite">
                     {e.date ?? "not set"}
                   </span>
                   <span>
                     <span className="text-ink">{e.label}</span>
-                    <span className="block text-[11px] text-slate-500">{e.source}</span>
+                    <span className="block text-[11px] text-granite">{e.source}</span>
                   </span>
                 </li>
               ))}
@@ -497,7 +497,7 @@ function Lifecycle({ runId }: { runId: string }) {
                 {t.locked ? `locked for ${t.days_left} more days` : `free since ${t.free_on}`}
               </p>
             ))}
-            <p className="text-slate-600">
+            <p className="text-granite">
               Stop-loss level {data.stop_loss_price ? `₹${data.stop_loss_price}` : "not set"}
               {data.price_is_assumed && ", using the cap price until the price paid is entered"}.
             </p>
@@ -514,9 +514,9 @@ function Lifecycle({ runId }: { runId: string }) {
             )}
           </div>
           {canReview && (
-            <div className="flex flex-wrap items-end gap-2 border-t border-slate-150 pt-3 md:col-span-2">
+            <div className="flex flex-wrap items-end gap-2 border-t border-ink-10 pt-3 md:col-span-2">
               {FIELDS.map(([key, label, type]) => (
-                <label key={key} className="text-[11px] text-slate-500">
+                <label key={key} className="text-[11px] text-granite">
                   {label}
                   <input type={type} value={draft[key] ?? data.milestones[key] ?? ""}
                     onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}

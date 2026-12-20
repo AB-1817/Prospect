@@ -1,16 +1,169 @@
+@import url('https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@300..800&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --color-canvas: #F3F0EE;
+    --color-paper: #FCFBFA;
+    --color-raised: #FFFFFF;
+    --color-ink: #141413;
+    --color-charcoal: #262627;
+    --color-slate: #696969;
+    --color-granite: #555555;
+    --color-taupe: #D1CDC7;
+    --color-wash: #E8E2DA;
+    --color-bone: #F4F4F4;
+    --color-signal: #CF4500;
+    --color-orbit: #F37338;
+    --color-clay: #9A3A0A;
+    --color-link: #3860BE;
+    --color-extracted: #1A4F9C;
+    --color-calculated: #1E7A3C;
+    --color-assumed: #9A6A00;
+    --color-refused: #A32020;
+    --color-ink-5: rgba(20, 20, 19, 0.05);
+    --color-ink-10: rgba(20, 20, 19, 0.1);
+    --color-ink-15: rgba(20, 20, 19, 0.15);
+    --color-ink-60: rgba(20, 20, 19, 0.6);
+    --color-canvas-15: rgba(243, 240, 238, 0.15);
+    --color-canvas-20: rgba(243, 240, 238, 0.2);
+    --color-canvas-25: rgba(243, 240, 238, 0.25);
+    --color-extracted-10: rgba(26, 79, 156, 0.1);
+    --color-extracted-25: rgba(26, 79, 156, 0.25);
+    --color-calculated-5: rgba(30, 122, 60, 0.05);
+    --color-calculated-10: rgba(30, 122, 60, 0.1);
+    --color-calculated-25: rgba(30, 122, 60, 0.25);
+    --color-assumed-5: rgba(154, 106, 0, 0.05);
+    --color-assumed-10: rgba(154, 106, 0, 0.1);
+    --color-assumed-15: rgba(154, 106, 0, 0.15);
+    --color-assumed-25: rgba(154, 106, 0, 0.25);
+    --color-refused-5: rgba(163, 32, 32, 0.05);
+    --color-refused-10: rgba(163, 32, 32, 0.1);
+    --color-refused-20: rgba(163, 32, 32, 0.2);
+    --color-refused-25: rgba(163, 32, 32, 0.25);
+    --shadow-alpha-light: rgba(0, 0, 0, 0.04);
+    --shadow-alpha-medium: rgba(0, 0, 0, 0.08);
+  }
+
+  [data-theme="dark"] {
+    --color-canvas: #171614;
+    --color-paper: #211F1C;
+    --color-raised: #2A2723;
+    --color-ink: #F3EDE6;
+    --color-charcoal: #DDD0C2;
+    --color-slate: #B0A69B;
+    --color-granite: #C8BDB1;
+    --color-taupe: #82776B;
+    --color-wash: #40332A;
+    --color-bone: #322C26;
+    --color-signal: #F37338;
+    --color-orbit: #FFAD80;
+    --color-clay: #FFAD80;
+    --color-link: #A6BEFF;
+    --color-extracted: #6DA3E8;
+    --color-calculated: #5DBB78;
+    --color-assumed: #D4A640;
+    --color-refused: #E8706F;
+    --color-ink-5: rgba(243, 237, 230, 0.05);
+    --color-ink-10: rgba(243, 237, 230, 0.1);
+    --color-ink-15: rgba(243, 237, 230, 0.15);
+    --color-ink-60: rgba(243, 237, 230, 0.6);
+    --color-canvas-15: rgba(23, 22, 20, 0.15);
+    --color-canvas-20: rgba(23, 22, 20, 0.2);
+    --color-canvas-25: rgba(23, 22, 20, 0.25);
+    --color-extracted-10: rgba(109, 163, 232, 0.1);
+    --color-extracted-25: rgba(109, 163, 232, 0.25);
+    --color-calculated-5: rgba(93, 187, 120, 0.05);
+    --color-calculated-10: rgba(93, 187, 120, 0.1);
+    --color-calculated-25: rgba(93, 187, 120, 0.25);
+    --color-assumed-5: rgba(212, 166, 64, 0.05);
+    --color-assumed-10: rgba(212, 166, 64, 0.1);
+    --color-assumed-15: rgba(212, 166, 64, 0.15);
+    --color-assumed-25: rgba(212, 166, 64, 0.25);
+    --color-refused-5: rgba(232, 112, 111, 0.05);
+    --color-refused-10: rgba(232, 112, 111, 0.1);
+    --color-refused-20: rgba(232, 112, 111, 0.2);
+    --color-refused-25: rgba(232, 112, 111, 0.25);
+    --shadow-alpha-light: rgba(0, 0, 0, 0.25);
+    --shadow-alpha-medium: rgba(0, 0, 0, 0.24);
+  }
+
   html {
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
   }
+
   body {
-    @apply bg-slate-50 text-ink;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-weight: 450;
+    transition: background-color 0.3s ease, color 0.3s ease;
   }
-  /* Figures are read against each other, so they are read in columns. */
+
+  :where(section[id], footer[id]) {
+    scroll-margin-top: 5rem;
+  }
+
+  :where(button, summary) {
+    cursor: pointer;
+  }
+
+  :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+    outline: 2px solid var(--color-clay);
+    outline-offset: 2px;
+  }
+
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .card {
+    border-radius: 20px;
+    border: 1px solid rgba(20, 20, 19, 0.1);
+    background: var(--color-paper);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    transition: background-color 0.3s ease, border-color 0.3s ease;
+  }
+
+  .input-field {
+    border-radius: 6px;
+    border: 1px solid rgba(20, 20, 19, 0.15);
+    background: var(--color-raised);
+    padding: 0.375rem 0.75rem;
+    font-size: 0.875rem;
+    color: var(--color-ink);
+    transition: border-color 0.2s ease;
+  }
+  .input-field::placeholder {
+    color: var(--color-taupe);
+  }
+  .input-field:focus {
+    border-color: var(--color-clay);
+    outline: none;
+    box-shadow: 0 0 0 1px var(--color-clay);
+  }
+
+  [data-theme="dark"] .card {
+    border-color: rgba(243, 237, 230, 0.1);
+  }
+  [data-theme="dark"] .input-field {
+    border-color: rgba(243, 237, 230, 0.15);
   }
 }

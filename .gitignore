@@ -17,7 +17,26 @@
 #
 # One file is held back regardless: the capital market exposure summary, which
 # is the internal position of the bank rather than anything about the issuer.
+# Matched on the file name rather than on one directory, because a second copy
+# of the package committed under another path is how it reached the repository
+# the first time: the rule below read only data/sources/, and `usecase 2_IPO/`
+# did not match it.
+Capital Market Exposure*.pptx
 data/sources/03_Redacted_Internal_Data/*.pptx
+
+# Internal strategy notes. Both benchmark other teams' repositories against
+# this one, and both carry a team member's own filesystem path in their
+# header. Neither describes how this system works, so neither belongs in a
+# repository read by an evaluator.
+AUreka_Prospect_Consolidated_GitHub_and_Project_Enhancement_Plan.md
+docs/github_benchmark_analysis.md
+
+# The case package lives at data/sources/ and nowhere else. These two were
+# duplicates of the whole tree -- `Prospect/` a nested copy of the repository
+# itself, `usecase 2_IPO/` a second copy of the documents -- committed by a
+# bad merge. Neither is referenced by any code path.
+/Prospect/
+/usecase 2_IPO/
 
 # Runtime state. storage/ stays out: it is 74 MB of regenerable cache, it
 # holds a second copy of every ingested document, and storage/demo_credentials

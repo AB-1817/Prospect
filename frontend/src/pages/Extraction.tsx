@@ -158,8 +158,8 @@ export function Extraction({
           role="status"
           className={`rounded border px-3 py-2 text-xs ${
             runReport.nothing_was_read
-              ? "border-amber-200 bg-amber-50 text-amber-900"
-              : "border-emerald-200 bg-emerald-50 text-emerald-900"
+              ? "border-assumed-25 bg-assumed-5 text-assumed"
+              : "border-calculated-25 bg-calculated-5 text-calculated"
           }`}
         >
           <div className="flex items-start justify-between gap-3">
@@ -202,7 +202,7 @@ export function Extraction({
             </Button>
           }
         >
-          <div className="flex flex-wrap gap-1 border-b border-slate-150 px-4 py-2 text-[11px]">
+          <div className="flex flex-wrap gap-1 border-b border-ink-10 px-4 py-2 text-[11px]">
             {(
               [
                 ["all", `all ${readings.length}`],
@@ -218,7 +218,7 @@ export function Extraction({
                 className={`rounded px-2 py-1 transition ${
                   filter === key
                     ? "bg-ink text-white"
-                    : "text-slate-600 hover:bg-slate-100"
+                    : "text-granite hover:bg-wash"
                 }`}
               >
                 {label}
@@ -231,19 +231,19 @@ export function Extraction({
           ) : filter === "unread" ? (
             <UnreadList fields={unread} />
           ) : shown.length === 0 ? (
-            <p className="px-4 py-8 text-center text-sm text-slate-500">
+            <p className="px-4 py-8 text-center text-sm text-granite">
               Nothing in this category.
             </p>
           ) : (
-            <ul className="max-h-[70vh] divide-y divide-slate-100 overflow-y-auto">
+            <ul className="max-h-[70vh] divide-y divide-ink-10 overflow-y-auto">
               {shown.map((row) => (
                 <li key={row.id}>
                   <button
                     onClick={() => setSelected(row.id)}
                     className={`block w-full px-4 py-2.5 text-left transition ${
                       selected === row.id
-                        ? "bg-slate-100"
-                        : "hover:bg-slate-50"
+                        ? "bg-wash"
+                        : "hover:bg-wash"
                     }`}
                   >
                     <div className="flex items-baseline justify-between gap-3">
@@ -253,11 +253,11 @@ export function Extraction({
                       <StatusChip status={row.status} />
                     </div>
                     <div className="mt-1 flex items-baseline justify-between gap-3">
-                      <span className="font-mono text-[11px] text-slate-500">
+                      <span className="font-mono text-[11px] text-granite">
                         {row.canonical_value ?? row.raw_value ?? "—"}
                         {row.canonical_unit && ` ${row.canonical_unit}`}
                       </span>
-                      <span className="text-[10px] text-slate-400">
+                      <span className="text-[10px] text-taupe">
                         {row.page !== null
                           ? `p.${row.page}`
                           : row.missing_reason
@@ -299,18 +299,18 @@ export function Extraction({
 function UnreadList({ fields }: { fields: CatalogueField[] }) {
   if (fields.length === 0) {
     return (
-      <p className="px-4 py-8 text-center text-sm text-slate-500">
+      <p className="px-4 py-8 text-center text-sm text-granite">
         Every field in the catalogue has been attempted.
       </p>
     );
   }
   return (
-    <ul className="max-h-[70vh] divide-y divide-slate-100 overflow-y-auto">
+    <ul className="max-h-[70vh] divide-y divide-ink-10 overflow-y-auto">
       {fields.map((field) => (
         <li key={field.key} className="px-4 py-2.5">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="text-xs text-slate-600">{field.label}</span>
-            <span className="text-[10px] text-slate-400">
+            <span className="text-xs text-granite">{field.label}</span>
+            <span className="text-[10px] text-taupe">
               {field.source}
               {field.criticality === "critical" && " · critical"}
             </span>
@@ -348,10 +348,10 @@ function RoutedPages({ runId, field }: { runId: string; field: FieldRow }) {
   if (!field.document_id) return null;
   return (
     <details
-      className="border-t border-slate-150 px-4 py-2"
+      className="border-t border-ink-10 px-4 py-2"
       onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && load()}
     >
-      <summary className="cursor-pointer text-[11px] font-medium text-slate-600">
+      <summary className="cursor-pointer text-[11px] font-medium text-granite">
         Why these pages
       </summary>
       {error && (
@@ -360,11 +360,11 @@ function RoutedPages({ runId, field }: { runId: string; field: FieldRow }) {
         </div>
       )}
       {open && !routing && !error && (
-        <p className="mt-2 text-[11px] text-slate-500">Routing&hellip;</p>
+        <p className="mt-2 text-[11px] text-granite">Routing&hellip;</p>
       )}
       {routing && (
         <div className="mt-2 text-[11px]">
-          <p className="text-slate-600">
+          <p className="text-granite">
             {routing.why}
             {routing.keywords.length > 0 && (
               <>
@@ -374,15 +374,15 @@ function RoutedPages({ runId, field }: { runId: string; field: FieldRow }) {
             )}
           </p>
           <table className="mt-2 w-full text-left">
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-ink-10">
               {routing.pages.map((page) => (
-                <tr key={page.printed_page} className={page.shown_to_the_model ? "" : "text-slate-400"}>
+                <tr key={page.printed_page} className={page.shown_to_the_model ? "" : "text-taupe"}>
                   <td className="py-1 pr-2 tabular-nums">{page.rank}</td>
                   <td className="py-1 pr-2">p.{page.printed_page}</td>
                   <td className="py-1 pr-2">
                     {page.shown_to_the_model ? "shown to the model" : "not shown"}
                   </td>
-                  <td className="py-1 text-slate-500">
+                  <td className="py-1 text-granite">
                     {page.columns.length > 0
                       ? `columns: ${page.columns.map((c) => c.period).join(", ")}`
                       : "no dated columns found"}
@@ -391,7 +391,7 @@ function RoutedPages({ runId, field }: { runId: string; field: FieldRow }) {
               ))}
             </tbody>
           </table>
-          <p className="mt-1 text-slate-500">
+          <p className="mt-1 text-granite">
             Nothing here reads the document again or changes a stored reading.
           </p>
         </div>
@@ -459,26 +459,26 @@ function FieldDetail({
     <Card title={field.label} subtitle={field.field_key}>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 text-xs">
         <div>
-          <dt className="text-slate-400">As read</dt>
-          <dd className="font-mono text-slate-700">
+          <dt className="text-taupe">As read</dt>
+          <dd className="font-mono text-ink">
             {field.raw_value ?? "—"}
           </dd>
         </div>
         <div>
-          <dt className="text-slate-400">Canonical</dt>
-          <dd className="font-mono text-slate-700">
+          <dt className="text-taupe">Canonical</dt>
+          <dd className="font-mono text-ink">
             {field.canonical_value ?? "—"}{" "}
             {field.canonical_unit ?? ""}
           </dd>
         </div>
         <div>
-          <dt className="text-slate-400">Period</dt>
-          <dd className="text-slate-700">{field.period ?? "—"}</dd>
+          <dt className="text-taupe">Period</dt>
+          <dd className="text-ink">{field.period ?? "—"}</dd>
         </div>
         <div>
-          <dt className="text-slate-400">Model confidence</dt>
+          <dt className="text-taupe">Model confidence</dt>
           <dd
-            className="text-slate-700"
+            className="text-ink"
             title="Confidence is recorded but confers no authority. The gate decides."
           >
             {field.model_confidence === null
@@ -489,14 +489,14 @@ function FieldDetail({
       </dl>
 
       {field.missing_reason && (
-        <p className="border-t border-slate-150 px-4 py-2 text-xs text-slate-600">
+        <p className="border-t border-ink-10 px-4 py-2 text-xs text-granite">
           {field.missing_reason}
         </p>
       )}
 
       {cell && (
         <p
-          className={`border-t border-slate-150 px-4 py-2 text-xs ${
+          className={`border-t border-ink-10 px-4 py-2 text-xs ${
             cell.status === "proven" ? "text-calculated" : "text-refused"
           }`}
         >
@@ -505,7 +505,7 @@ function FieldDetail({
         </p>
       )}
       {secondReader && (
-        <p className="border-t border-slate-150 px-4 py-2 text-[11px] text-slate-600">
+        <p className="border-t border-ink-10 px-4 py-2 text-[11px] text-granite">
           A second model, <Mono>{secondReader}</Mono>, read the page separately and agreed.
         </p>
       )}
@@ -513,28 +513,28 @@ function FieldDetail({
       <RoutedPages runId={runId} field={field} />
 
       {field.gate_report && (
-        <details className="border-t border-slate-150 px-4 py-2">
-          <summary className="cursor-pointer text-[11px] font-medium text-slate-600">
+        <details className="border-t border-ink-10 px-4 py-2">
+          <summary className="cursor-pointer text-[11px] font-medium text-granite">
             Verification gate
           </summary>
-          <pre className="mt-2 max-h-48 overflow-auto rounded bg-slate-50 p-2 font-mono text-[10px] text-slate-600">
+          <pre className="mt-2 max-h-48 overflow-auto rounded bg-wash p-2 font-mono text-[10px] text-granite">
             {JSON.stringify(field.gate_report, null, 2)}
           </pre>
         </details>
       )}
 
       {earlier.length > 0 && (
-        <p className="border-t border-slate-150 px-4 py-2 text-[11px] text-slate-600">
+        <p className="border-t border-ink-10 px-4 py-2 text-[11px] text-granite">
           Other readings kept on the record:{" "}
           {earlier.map((r) => `${r.raw_value ?? "nothing found"} (${r.status})`).join(", ")}
         </p>
       )}
 
       {canReview && (
-      <div className="border-t border-slate-150 px-4 py-3">
+      <div className="border-t border-ink-10 px-4 py-3">
         <div className="mb-2 flex items-center gap-2">
           <ProvenanceLabel kind="extracted" />
-          <span className="text-[11px] text-slate-400">
+          <span className="text-[11px] text-taupe">
             a correction must point at the page that supports it, and is checked the same way
           </span>
         </div>
@@ -543,14 +543,14 @@ function FieldDetail({
             value={value}
             onChange={(e) => setValue(e.target.value)}
             placeholder="Corrected value"
-            className="rounded border border-slate-300 px-2 py-1 text-xs"
+            className="rounded border border-ink-15 px-2 py-1 text-xs"
           />
           <input
             value={unit}
             onChange={(e) => setUnit(e.target.value)}
             placeholder="Unit"
             title="A numeric correction must state its unit."
-            className="rounded border border-slate-300 px-2 py-1 font-mono text-xs"
+            className="rounded border border-ink-15 px-2 py-1 font-mono text-xs"
           />
         </div>
         <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_120px]">
@@ -558,7 +558,7 @@ function FieldDetail({
             value={documentId}
             aria-label="Document that states the value"
             onChange={(e) => setDocumentId(e.target.value ? Number(e.target.value) : "")}
-            className="min-w-0 rounded border border-slate-300 px-2 py-1 text-xs"
+            className="min-w-0 rounded border border-ink-15 px-2 py-1 text-xs"
           >
             <option value="">Document that states it</option>
             {documents
@@ -574,7 +574,7 @@ function FieldDetail({
             onChange={(e) => setPage(e.target.value.replace(/\D/g, ""))}
             placeholder="Printed page"
             inputMode="numeric"
-            className="rounded border border-slate-300 px-2 py-1 text-xs"
+            className="rounded border border-ink-15 px-2 py-1 text-xs"
           />
         </div>
         <textarea
@@ -582,14 +582,14 @@ function FieldDetail({
           onChange={(e) => setQuote(e.target.value)}
           placeholder="The sentence or table row, as printed"
           rows={2}
-          className="mt-2 w-full rounded border border-slate-300 px-2 py-1 text-xs"
+          className="mt-2 w-full rounded border border-ink-15 px-2 py-1 text-xs"
         />
         <textarea
           value={rationale}
           onChange={(e) => setRationale(e.target.value)}
           placeholder="Why, in your own words. This is recorded against your name."
           rows={2}
-          className="mt-2 w-full rounded border border-slate-300 px-2 py-1 text-xs"
+          className="mt-2 w-full rounded border border-ink-15 px-2 py-1 text-xs"
         />
         {error && (
           <div className="mt-2">

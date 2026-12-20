@@ -161,9 +161,15 @@ def remote_is_public(root: Path = BASE_DIR) -> bool | None:
     check exists to prevent, and it is the one no amount of local care can
     detect on its own.
     """
-    out = subprocess.run(
-        ["gh", "repo", "view", "--json", "visibility", "-q", ".visibility"],
-        cwd=root, capture_output=True, text=True, check=False)
+    try:
+        out = subprocess.run(
+            ["gh", "repo", "view", "--json", "visibility", "-q", ".visibility"],
+            cwd=root, capture_output=True, text=True, check=False)
+    except OSError:
+        # The GitHub CLI is not installed, or cannot be run. That is "cannot be
+        # determined", which the caller already treats as not proof of privacy
+        # -- it must not be an exception out of the check that gates a release.
+        return None
     if out.returncode != 0:
         return None
     answer = out.stdout.strip().upper()

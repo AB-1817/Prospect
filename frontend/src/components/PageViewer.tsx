@@ -58,7 +58,7 @@ export function PageViewer({ citation }: { citation: Citation | null }) {
 
   if (!citation) {
     return (
-      <div className="flex h-full items-center justify-center p-8 text-center text-sm text-slate-500">
+      <div className="flex h-full items-center justify-center p-8 text-center text-sm text-granite">
         Select a field to see the page it was read from.
       </div>
     );
@@ -66,31 +66,31 @@ export function PageViewer({ citation }: { citation: Citation | null }) {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="border-b border-slate-150 px-4 py-3">
+      <header className="border-b border-ink/10 px-4 py-3">
         <p className="text-xs font-semibold text-ink">
           {citation.documentName || "Source document"}
           {citation.page !== null && (
-            <span className="ml-2 font-normal text-slate-500">
+            <span className="ml-2 font-normal text-granite">
               printed page {citation.page}
             </span>
           )}
         </p>
         {citation.quote && (
-          <blockquote className="mt-2 border-l-2 border-amber-400 bg-amber-50 px-2 py-1.5 text-xs italic text-slate-700">
+          <blockquote className="mt-2 border-l-2 border-amber-400 bg-amber-50 px-2 py-1.5 text-xs italic text-ink">
             &ldquo;{citation.quote}&rdquo;
           </blockquote>
         )}
         {!citation.bbox && citation.quote && (
-          <p className="mt-1.5 text-[11px] text-slate-500">
+          <p className="mt-1.5 text-[11px] text-granite">
             The sentence was matched but its position on the page was not
             recorded, so nothing is highlighted below.
           </p>
         )}
       </header>
 
-      <div className="flex-1 overflow-auto bg-slate-100 p-3">
+      <div className="flex-1 overflow-auto bg-wash p-3">
         {loading && (
-          <p className="py-8 text-center text-sm text-slate-500">
+          <p className="py-8 text-center text-sm text-granite">
             Rendering the page&hellip;
           </p>
         )}
@@ -103,11 +103,11 @@ export function PageViewer({ citation }: { citation: Citation | null }) {
           <img
             src={src}
             alt={`Page ${citation.page} of ${citation.documentName}`}
-            className="mx-auto w-full max-w-2xl rounded border border-slate-300 bg-white shadow-sm"
+            className="mx-auto w-full max-w-2xl rounded border border-ink/15 bg-raised shadow-sm"
           />
         )}
         {!loading && !error && !src && citation.documentId === null && (
-          <p className="py-8 text-center text-xs text-slate-500">
+          <p className="py-8 text-center text-xs text-granite">
             This value did not come from a document page.
             {citation.documentName && (
               <>

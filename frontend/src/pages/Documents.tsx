@@ -193,13 +193,12 @@ export function Documents({
           <Spinner />
         ) : rows.length === 0 ? (
           <Empty>
-            No documents yet. Register the bundled sources to work the Tonbo
-            case, or upload your own.
+            No documents yet. Register the case documents, or upload your own.
           </Empty>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-150 text-[11px] uppercase tracking-wide text-slate-500">
+              <thead className="border-b border-ink-10 text-[11px] uppercase tracking-wide text-granite">
                 <tr>
                   <th className="px-4 py-2 font-medium">Document</th>
                   <th className="px-4 py-2 font-medium">Type</th>
@@ -211,26 +210,26 @@ export function Documents({
                   <th className="px-4 py-2 font-medium">Checksum</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-ink-10">
                 {rows.map((row) => (
-                  <tr key={row.id} className="hover:bg-slate-50">
+                  <tr key={row.id} className="hover:bg-wash">
                     <td className="px-4 py-2">
                       <span className="font-medium text-ink">
                         {row.file_name}
                       </span>
-                      <span className="ml-2 font-mono text-[10px] text-slate-400">
+                      <span className="ml-2 font-mono text-[10px] text-taupe">
                         {row.doc_id}
                       </span>
                       {row.source_owner && (
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] text-granite">
                           {row.source_owner}
                           {row.retrieved_at && ` · ${row.retrieved_at}`}
                         </p>
                       )}
                     </td>
-                    <td className="px-4 py-2 text-slate-600">{row.doc_type}</td>
+                    <td className="px-4 py-2 text-granite">{row.doc_type}</td>
                     <td className="px-4 py-2" title={row.published_basis ?? undefined}>
-                      <span className="tabular-nums text-slate-600">
+                      <span className="tabular-nums text-granite">
                         {row.published_on ?? (NOT_EVIDENCE.has(row.doc_type) ? "—" : "unknown")}
                       </span>
                       {!row.admissible && !NOT_EVIDENCE.has(row.doc_type) && (
@@ -241,7 +240,7 @@ export function Documents({
                       {row.published_on === null && canReview && !NOT_EVIDENCE.has(row.doc_type) && (
                         <button
                           onClick={() => setDating(row)}
-                          className="block text-[11px] text-slate-500 underline-offset-2 hover:text-ink hover:underline"
+                          className="block text-[11px] text-granite underline-offset-2 hover:text-ink hover:underline"
                         >
                           Record a date
                         </button>
@@ -253,7 +252,7 @@ export function Documents({
                     <td className="px-4 py-2">
                       <span
                         className={
-                          row.readable ? "text-slate-600" : "text-assumed"
+                          row.readable ? "text-granite" : "text-assumed"
                         }
                         title={
                           row.readable
@@ -267,13 +266,13 @@ export function Documents({
                       {canReview && (
                         <button
                           onClick={() => startReclassify(row)}
-                          className="block text-[11px] text-slate-500 underline-offset-2 hover:text-ink hover:underline"
+                          className="block text-[11px] text-granite underline-offset-2 hover:text-ink hover:underline"
                         >
                           Reclassify
                         </button>
                       )}
                     </td>
-                    <td className="px-4 py-2 text-right tabular-nums text-slate-600">
+                    <td className="px-4 py-2 text-right tabular-nums text-granite">
                       {row.page_count || "—"}
                     </td>
                     <td className="px-4 py-2">
@@ -285,7 +284,7 @@ export function Documents({
                           scanned
                         </span>
                       ) : (
-                        <span className="text-slate-600">{row.parse_state}</span>
+                        <span className="text-granite">{row.parse_state}</span>
                       )}
                     </td>
                     <td className="px-4 py-2">
@@ -306,7 +305,7 @@ export function Documents({
               aria-label="Document type"
               value={newDocType}
               onChange={(e) => setNewDocType(e.target.value)}
-              className="rounded border border-slate-300 bg-white px-2 py-1"
+              className="rounded border border-ink-15 bg-raised px-2 py-1"
             >
               {DOC_TYPES.map((t) => (
                 <option key={t} value={t}>
@@ -318,7 +317,7 @@ export function Documents({
               aria-label="Confidentiality"
               value={newConfidentiality}
               onChange={(e) => setNewConfidentiality(e.target.value)}
-              className="rounded border border-slate-300 bg-white px-2 py-1"
+              className="rounded border border-ink-15 bg-raised px-2 py-1"
             >
               {CONFIDENTIALITIES.map((c) => (
                 <option key={c} value={c}>
@@ -331,7 +330,7 @@ export function Documents({
               placeholder="Reason for reclassifying"
               value={reclassifyWhy}
               onChange={(e) => setReclassifyWhy(e.target.value)}
-              className="min-w-[240px] flex-1 rounded border border-slate-300 px-2 py-1"
+              className="min-w-[240px] flex-1 rounded border border-ink-15 px-2 py-1"
             />
             <Button variant="primary" onClick={saveClassification}>
               Save
@@ -349,13 +348,13 @@ export function Documents({
               aria-label="Publication date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="rounded border border-slate-300 px-2 py-1"
+              className="rounded border border-ink-15 px-2 py-1"
             />
             <input
               value={why}
               onChange={(e) => setWhy(e.target.value)}
               placeholder="Where this date comes from"
-              className="flex-1 rounded border border-slate-300 px-2 py-1"
+              className="flex-1 rounded border border-ink-15 px-2 py-1"
             />
             <Button variant="quiet" onClick={() => setDating(null)}>
               Cancel
@@ -368,15 +367,15 @@ export function Documents({
       )}
 
       <Card title="Source hierarchy">
-        <ol className="divide-y divide-slate-100 text-xs">
+        <ol className="divide-y divide-ink-10 text-xs">
           {Object.entries(RANK_NOTE).map(([rank, note]) => (
             <li key={rank} className="flex gap-3 px-4 py-2">
-              <span className="w-4 font-mono text-slate-400">{rank}</span>
-              <span className="text-slate-600">{note}</span>
+              <span className="w-4 font-mono text-taupe">{rank}</span>
+              <span className="text-granite">{note}</span>
             </li>
           ))}
         </ol>
-        <p className="border-t border-slate-150 px-4 py-2 text-[11px] text-slate-500">
+        <p className="border-t border-ink-10 px-4 py-2 text-[11px] text-granite">
           Where two documents give different values for the same field, the
           higher-ranked one is suggested. It is never selected: a person
           chooses, and the choice is recorded against their name.
