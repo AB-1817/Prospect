@@ -116,6 +116,14 @@ export async function signIn(username: string, password: string): Promise<User> 
   return body.user;
 }
 
+/** Enter as a role, where the installation allows it. No password. */
+export async function chooseRole(role: Role): Promise<User> {
+  const body = await json<{ token: string; user: User }>("/api/auth/choose",
+    "POST", { role });
+  keep(body.token);
+  return body.user;
+}
+
 export async function signOut() {
   try {
     await json("/api/auth/logout", "POST");

@@ -160,11 +160,35 @@ class TestD01ExactCell:
 # --------------------------------------------------------------- identity
 
 class TestD02Identity:
+    #: The only routes a stranger may reach, each for a stated reason.
+    #: Anything added here is a decision, not an oversight: the test below
+    #: fails the moment a route becomes public without being listed.
+    PUBLIC = {
+        "/api/health": "says what is configured, before anyone signs in",
+        "/api/principles": "what the system will not do; it is published",
+        "/api/auth/login": "the door",
+        "/api/auth/roles": "what the demonstration door offers",
+        "/api/auth/choose": "the demonstration door itself",
+    }
+
+    def test_the_public_routes_are_the_ones_we_meant(self, api):
+        reachable = set()
+        for route in api.app.routes:
+            path = getattr(route, "path", "")
+            if not path.startswith("/api"):
+                continue
+            for method in getattr(route, "methods", set()) - {"HEAD", "OPTIONS"}:
+                url = re.sub(r"\{run_id\}", RUN, path)
+                url = re.sub(r"\{[^}]+\}", "1", url)
+                if api.request(method, url).status_code != 401:
+                    reachable.add(path)
+        assert reachable == set(self.PUBLIC), (
+            "a route changed who can reach it without the list being updated")
+
     def test_nothing_but_sign_in_and_health_answers_a_stranger(self, api):
         for route in api.app.routes:
             path = getattr(route, "path", "")
-            if not path.startswith("/api") or path in (
-                    "/api/health", "/api/principles", "/api/auth/login"):
+            if not path.startswith("/api") or path in self.PUBLIC:
                 continue
             url = re.sub(r"\{run_id\}", RUN, path)
             url = re.sub(r"\{[^}]+\}", "1", url)
@@ -904,3 +928,75 @@ class TestACaptionMayNameTheRow:
         refused = cellproof._line_item(
             spec, "TOTAL", "TOTAL 96.57", "Allocation to Anchor Investors")
         assert refused and "does not name" in refused
+
+
+class TestChoosingARole:
+    """The demonstration door: pick a role, no password.
+
+    What it must keep is the thing the refusals depend on -- the server
+    still knows which account acted, so an approver is still refused on a
+    case that account prepared. What it gives up is proof of who the person
+    was, and it has to say so rather than let a viewer assume otherwise.
+    """
+
+    def test_the_three_working_roles_are_offered(self, api):
+        body = api.get("/api/auth/roles").json()
+        assert body["enabled"] is True
+        assert [r["role"] for r in body["roles"]] == [
+            "analyst", "reviewer", "approver"]
+        for role in body["roles"]:
+            assert role["can"] and role["cannot"]
+
+    def test_administrator_is_not_a_door(self, api):
+        """A door marked "administrator, no password" invites trouble."""
+        assert api.post("/api/auth/choose", json={"role": "admin"}).status_code == 422
+        assert "admin" not in [r["role"] for r in
+                               api.get("/api/auth/roles").json()["roles"]]
+
+    def test_choosing_opens_a_real_session(self, api):
+        body = api.post("/api/auth/choose", json={"role": "reviewer"}).json()
+        who = api.get("/api/auth/me",
+                      headers={"Authorization": f"Bearer {body['token']}"})
+        assert who.status_code == 200
+        assert who.json()["role"] == "reviewer"
+
+    def test_it_says_plainly_what_was_not_proved(self, api):
+        body = api.post("/api/auth/choose", json={"role": "analyst"}).json()
+        assert "no password" in body["warning"]
+        assert "not evidence of who" in body["warning"]
+
+    def test_the_choice_is_written_to_the_trail(self, api, tonbo_full):
+        from backend.models.core import AuditEvent
+
+        api.post("/api/auth/choose", json={"role": "approver"})
+        event = tonbo_full.query(AuditEvent).filter_by(
+            action="auth.role_chosen").order_by(AuditEvent.seq.desc()).first()
+        assert event is not None
+        assert event.subject == "approver"
+        assert "no password" in (event.reason or "")
+
+    def test_an_analyst_who_walked_in_is_still_an_analyst(self, api):
+        """No password does not mean no limits."""
+        token = api.post("/api/auth/choose", json={"role": "analyst"}
+                         ).json()["token"]
+        refused = api.get(f"/api/runs/{RUN}/exposure-capacity?bid_cr=40",
+                          headers={"Authorization": f"Bearer {token}"})
+        assert refused.status_code == 403
+
+    def test_it_can_be_switched_off(self, api, monkeypatch):
+        from backend.config import settings
+
+        monkeypatch.setattr(settings, "demo_roles", False)
+        assert api.get("/api/auth/roles").json()["enabled"] is False
+        refused = api.post("/api/auth/choose", json={"role": "reviewer"})
+        assert refused.status_code == 403
+        assert "username and password" in refused.json()["detail"]
+
+    def test_the_password_door_still_works(self, api, tonbo_full):
+        from backend.services import auth
+
+        auth.create_user(tonbo_full, "someone", "A Person", "reviewer",
+                         "a-long-enough-password")
+        signed = api.post("/api/auth/login", json={"username": "someone",
+                                                   "password": "a-long-enough-password"})
+        assert signed.status_code == 200
