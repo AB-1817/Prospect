@@ -539,3 +539,82 @@ class TestTheGoldSetRefusesAMalformedWitness:
 """)
         with pytest.raises(ValueError, match="not a witness"):
             load_gold_set.__wrapped__(path)
+
+
+class TestPeriodGuidanceNamesTheColumn:
+    """A period as the catalogue names it is not a period as a page prints it.
+
+    Every period mismatch measured on the Tonbo prospectus had one shape: the
+    reader took the interim column, which sits leftmost in an Indian restated
+    table and carries the same year number as the full year asked for. These
+    tests pin the sentences that tell a reader which heading to look for.
+    """
+
+    def test_a_financial_year_is_translated_to_its_closing_date(self):
+        from backend.services.extractor.contract import period_guidance
+        said = " ".join(period_guidance("FY2026"))
+        assert "twelve months" in said
+        assert "April 1, 2025" in said and "March 31, 2026" in said
+
+    def test_the_interim_column_is_named_as_the_wrong_answer(self):
+        from backend.services.extractor.contract import period_guidance
+        said = " ".join(period_guidance("FY2026"))
+        # The trap: June 30 2026 falls inside FY2027, not FY2026.
+        assert "June 30, 2026" in said
+        assert "not FY2026" in said
+
+    def test_the_preceding_year_is_named_too(self):
+        from backend.services.extractor.contract import period_guidance
+        said = " ".join(period_guidance("FY2026"))
+        assert "March 31, 2025" in said and "FY2025" in said
+
+    def test_a_first_quarter_resolves_to_the_prior_calendar_year(self):
+        from backend.services.extractor.contract import period_guidance
+        said = " ".join(period_guidance("Q1FY2027"))
+        # Q1 of FY2027 is April to June 2026, not 2027.
+        assert "June 30, 2026" in said
+        assert "2027" not in said.replace("Q1FY2027", "")
+
+    def test_a_quarter_warns_against_the_adjacent_full_year(self):
+        from backend.services.extractor.contract import period_guidance
+        assert "FY2026" in " ".join(period_guidance("Q1FY2027"))
+
+    def test_an_unrecognised_period_still_gets_a_sentence(self):
+        from backend.services.extractor.contract import period_guidance
+        said = period_guidance("calendar 2026")
+        assert said and "calendar 2026" in said[0]
+
+    def test_no_period_means_no_guidance_in_the_prompt(self):
+        from backend.services.extractor.contract import build_prompt
+
+        class Spec:
+            label, hint, unit, period = "Registrar", "", None, None
+
+        assert "Before you answer" not in build_prompt(Spec(), "PAGE 1\ntext")
+
+    def test_the_prompt_repeats_the_period_below_the_pages(self):
+        from backend.services.extractor.contract import build_prompt
+
+        class Spec:
+            label, hint, unit, period = "PAT", "", "INR_MILLION", "FY2026"
+
+        prompt = build_prompt(Spec(), "PAGE 89\nsome table")
+        head, _, tail = prompt.partition("PAGE 89")
+        # Stated once above the pages and once below them: the column is
+        # chosen after a long document has been read, not before.
+        assert "March 31, 2026" in head and "March 31, 2026" in tail
+        assert "wrong one" in tail
+
+    def test_the_catalogue_does_not_leak_an_answer_into_a_hint(self):
+        """A hint that contains the expected value would be copied, not read."""
+        from backend.services.extractor.annotations import load_gold_set
+        from backend.services.extractor.field_catalogue import load_catalogue
+
+        hints = {s.key: (s.hint or "") for s in load_catalogue()}
+        for entry in load_gold_set().asserted:
+            value = (entry.value or "").strip()
+            if len(value) < 4:
+                continue
+            assert value not in hints.get(entry.key, ""), (
+                f"the hint for {entry.key} contains its own answer {value!r}; "
+                f"the reader could satisfy the gate without reading the page")

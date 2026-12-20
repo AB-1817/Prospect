@@ -170,7 +170,10 @@ fields:
     criticality: critical
     source: exchange
     sections: []
-    hint: Date the subscription opens. The exchange filing states an issue period; the prospectus carries a placeholder.
+    hint: Date the subscription opens. The exchange filing prints this as an
+      issue period holding both dates, such as "03-Feb-2021 to 05-Feb-2021"; the
+      date before "to" is the opening date and is the answer. The words "opens on"
+      need not appear. The prospectus carries a placeholder.
 
   - key: issue_close_date
     locate: ["issue period", "bid/offer closes"]
@@ -180,7 +183,10 @@ fields:
     criticality: critical
     source: exchange
     sections: []
-    hint: Date the subscription closes. The exchange filing states an issue period; the prospectus carries a placeholder.
+    hint: Date the subscription closes. The exchange filing prints this as an
+      issue period holding both dates, such as "03-Feb-2021 to 05-Feb-2021"; the
+      date after "to" is the closing date and is the answer. The words "closes on"
+      need not appear. The prospectus carries a placeholder.
 
   - key: listing_exchanges
     label: Listing exchanges
