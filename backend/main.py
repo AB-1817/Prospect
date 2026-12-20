@@ -28,6 +28,7 @@ from backend.routers import (
     rag,
     review,
     runs,
+    trends,
 )
 from backend.routers.deps import caller
 from backend.services.extractor.field_catalogue import load_catalogue
@@ -78,7 +79,7 @@ app.include_router(auth_router.router)
 # RAG_ENABLED is set, so an installation that has not turned it on is
 # unaffected by its presence.
 for module in (runs, documents, extraction, review, analysis, insight,
-               outputs, audit_router, rag):
+               outputs, audit_router, rag, trends):
     app.include_router(module.router, dependencies=[Depends(caller)])
 
 

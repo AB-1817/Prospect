@@ -17,6 +17,7 @@ import {
   Spinner,
 } from "../components/primitives";
 import { PageViewer, type Citation } from "../components/PageViewer";
+import { TrendBar } from "../components/TrendBar";
 
 export function Calculations({ runId }: { runId: string }) {
   const [rows, setRows] = useState<MetricRow[] | null>(null);
@@ -48,6 +49,8 @@ export function Calculations({ runId }: { runId: string }) {
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)]">
       <div className="space-y-4">
         {error && <ErrorNote error={error} />}
+
+        <TrendBar runId={runId} />
 
         <Card
           title={`Computed (${computed.length})`}
