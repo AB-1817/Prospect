@@ -41,8 +41,10 @@ from sqlalchemy.orm import Session
 from backend.config import BASE_DIR, settings
 from backend.models.core import (
     AuditEvent,
+    Document,
     ExtractedField,
     OutputVersion,
+    RunDocument,
     VerificationStatus,
 )
 from backend.services import claims
@@ -152,7 +154,53 @@ def _seeded(db: Session, run_id: str) -> bool:
         ExtractedField.model_name == ANNOTATOR).limit(1)).first() is not None
 
 
+def _is_gold_issuer(db: Session, run_id: str, gold: GoldSet) -> bool:
+    """True when the case has at least one document from the gold set, or no
+    verified issuer_name contradicting it (so unit fixtures without documents
+    still score against the gold set)."""
+    gold_files = {e.document for e in gold.entries if e.document}
+    doc_names = db.execute(
+        select(Document.file_name)
+        .join(RunDocument, RunDocument.document_id == Document.id)
+        .where(RunDocument.run_id == run_id)
+    ).scalars().all()
+    if doc_names and any(name in gold_files for name in doc_names):
+        return True
+    issuer = db.execute(
+        select(ExtractedField.raw_value)
+        .where(
+            ExtractedField.run_id == run_id,
+            ExtractedField.field_key == "issuer_name",
+            ExtractedField.status == VerificationStatus.VERIFIED,
+        )
+        .limit(1)
+    ).scalar_one_or_none()
+    if issuer and "tonbo" not in issuer.lower():
+        return False
+    if doc_names:
+        return False
+    return True
+
+
 def _extraction(db: Session, run_id: str, gold: GoldSet | None) -> Measure:
+    if gold is not None and not _is_gold_issuer(db, run_id, gold):
+        return Measure(
+            key="extraction_accuracy",
+            title="Extraction accuracy",
+            value=None,
+            numerator=0,
+            denominator=0,
+            method=("A verified reading is compared with the hand annotation of "
+                    "the same field. Agreement counts, and so does correctly "
+                    "finding nothing where the document states nothing. A field "
+                    "the system did not read counts against it."),
+            basis="no gold set for this issuer",
+            target=TARGETS["extraction_accuracy"],
+            caveats=[
+                "Not measured: the bundled gold set only covers Tonbo Imaging "
+                "India Limited; this case has no hand-annotated gold set."
+            ],
+        )
     card = score_gold(db, run_id, gold)
     right = len(card.of("agree")) + len(card.of("absent_both"))
     caveats = []

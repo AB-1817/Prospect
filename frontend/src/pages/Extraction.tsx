@@ -30,6 +30,19 @@ import { PageViewer, type Citation } from "../components/PageViewer";
 
 type Filter = "all" | FieldStatus | "unread";
 
+type SkippedDocument = {
+  document: string;
+  reason: string;
+};
+
+type ExtractionRunResult = {
+  documents_read: number;
+  fields_read: number;
+  conflicts_opened: number;
+  skipped: SkippedDocument[];
+  nothing_was_read: boolean;
+};
+
 export function Extraction({
   runId,
   onChange,
@@ -43,6 +56,7 @@ export function Extraction({
   const [selected, setSelected] = useState<number | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [error, setError] = useState<string | null>(null);
+  const [runReport, setRunReport] = useState<ExtractionRunResult | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
@@ -112,8 +126,13 @@ export function Extraction({
   async function runExtraction() {
     setBusy(true);
     setError(null);
+    setRunReport(null);
     try {
-      await api.post(`/api/runs/${runId}/extraction`, {});
+      const result = await api.post<ExtractionRunResult>(
+        `/api/runs/${runId}/extraction`,
+        {},
+      );
+      setRunReport(result);
       load();
       onChange();
     } catch (cause) {
@@ -134,6 +153,44 @@ export function Extraction({
   return (
     <div className="space-y-4">
       {error && <ErrorNote error={error} />}
+      {runReport && (
+        <div
+          role="status"
+          className={`rounded border px-3 py-2 text-xs ${
+            runReport.nothing_was_read
+              ? "border-amber-200 bg-amber-50 text-amber-900"
+              : "border-emerald-200 bg-emerald-50 text-emerald-900"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <p className="font-medium">
+              {runReport.nothing_was_read
+                ? "Nothing was read from any document in this case."
+                : `Read ${runReport.fields_read} field(s) across ${runReport.documents_read} document(s)` +
+                  (runReport.conflicts_opened > 0
+                    ? `; opened ${runReport.conflicts_opened} conflict(s).`
+                    : ".")}
+            </p>
+            <button
+              type="button"
+              onClick={() => setRunReport(null)}
+              className="text-[11px] underline opacity-75 hover:opacity-100"
+            >
+              dismiss
+            </button>
+          </div>
+          {runReport.skipped.length > 0 && (
+            <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
+              {runReport.skipped.map((item) => (
+                <li key={item.document}>
+                  <span className="font-medium">{item.document}</span>:{" "}
+                  {item.reason}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,520px)]">
         <Card

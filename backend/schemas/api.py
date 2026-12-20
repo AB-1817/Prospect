@@ -15,6 +15,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.models.core import Confidentiality, DocumentType
+
 
 class DocumentOut(BaseModel):
     id: int
@@ -255,6 +257,12 @@ class DecisionDateIn(Request):
 
 class PublicationDateIn(Request):
     published_on: str = Field(pattern=ISO_DATE)
+    rationale: str = Field(max_length=2000)
+
+
+class DocumentClassificationIn(Request):
+    doc_type: DocumentType
+    confidentiality: Confidentiality
     rationale: str = Field(max_length=2000)
 
 

@@ -29,7 +29,11 @@ from backend.config import settings
 from backend.db import get_db
 from backend.models.core import Document, Run
 from backend.routers.deps import Caller, caller, get_document, get_run
-from backend.schemas.api import DocumentOut, PublicationDateIn
+from backend.schemas.api import (
+    DocumentClassificationIn,
+    DocumentOut,
+    PublicationDateIn,
+)
 from backend.services import audit, ingest, rationale
 from backend.services.engine.appraisal import admissible
 from backend.services.parser.pdf_parser import build_page_labels, load
@@ -86,6 +90,31 @@ def set_publication_date(body: PublicationDateIn,
     audit.record(db, run.run_id, "document.publication_date_set",
                  actor=who.name, actor_kind="human", subject=doc.doc_id,
                  before=before, after=day, reason=reason,
+                 payload={"user_id": who.id}, commit=False)
+    db.commit()
+    return _out(doc, who, run.decision_date)
+
+
+@router.put("/runs/{run_id}/documents/{document_id}/classification",
+            response_model=DocumentOut)
+def reclassify_document(body: DocumentClassificationIn,
+                        doc: Document = Depends(get_document),
+                        run: Run = Depends(get_run),
+                        db: Session = Depends(get_db),
+                        who: Caller = Depends(caller)) -> DocumentOut:
+    """Correct a document's type or confidentiality when its file name misled ingestion."""
+    who.require_at_least("reviewer", "reclassifying a document")
+    if not ingest.belongs(db, run.run_id, doc.id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND,
+                            "that document is not part of this case")
+    reason = rationale.require(body.rationale)
+    before = f"{doc.doc_type.value} / {doc.confidentiality.value}"
+    doc.doc_type = body.doc_type
+    doc.confidentiality = body.confidentiality
+    after = f"{doc.doc_type.value} / {doc.confidentiality.value}"
+    audit.record(db, run.run_id, "document.reclassified",
+                 actor=who.name, actor_kind="human", subject=doc.doc_id,
+                 before=before, after=after, reason=reason,
                  payload={"user_id": who.id}, commit=False)
     db.commit()
     return _out(doc, who, run.decision_date)
