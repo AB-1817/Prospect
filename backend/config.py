@@ -34,7 +34,16 @@ class Settings(BaseSettings):
     #: This is for showing the system, not for running it: the audit trail
     #: then records which role acted but cannot show who the person was.
     #: Turn it off and the password form returns.
-    demo_roles: bool = True
+    #:
+    #: **Off unless switched on.** It was on by default once, and a default
+    #: is inherited by every deployment that does not think about it: the
+    #: hosted API bakes the case documents into the image, so anyone who
+    #: found the URL could choose `reviewer` and read the confidential
+    #: exposure position. A door with no password is a reasonable thing to
+    #: open on a laptop in front of a room, and never a reasonable thing to
+    #: leave open on the internet, so it is opened by hand -- DEMO_ROLES=true
+    #: -- on the machine doing the showing.
+    demo_roles: bool = False
 
     #: Which provider reads first: "groq" or "gemini". The other stands
     #: behind it when it has a key, and is skipped when it has none. This is

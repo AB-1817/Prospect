@@ -937,7 +937,29 @@ class TestChoosingARole:
     still knows which account acted, so an approver is still refused on a
     case that account prepared. What it gives up is proof of who the person
     was, and it has to say so rather than let a viewer assume otherwise.
+
+    The door is shut unless someone opens it, so these open it by hand. They
+    used to rely on whatever `.env` the machine happened to have, which meant
+    they passed here and failed on a clone with no `.env` at all.
     """
+
+    @pytest.fixture(autouse=True)
+    def _door_open(self, monkeypatch):
+        from backend.config import settings
+
+        monkeypatch.setattr(settings, "demo_roles", True)
+
+    def test_it_is_shut_unless_somebody_opens_it(self):
+        """The shipped default, which every deployment inherits.
+
+        It was True once. A hosted API bakes the case documents into its
+        image, so that default let anyone who found the URL choose
+        `reviewer` and read the confidential exposure position -- the exact
+        thing "no identity without a sign-in" promises cannot happen.
+        """
+        from backend.config import Settings
+
+        assert Settings(_env_file=None).demo_roles is False
 
     def test_the_three_working_roles_are_offered(self, api):
         body = api.get("/api/auth/roles").json()

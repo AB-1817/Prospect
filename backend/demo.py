@@ -73,7 +73,8 @@ def _rule(title: str) -> None:
 
 
 def build(run_id: str, *, use_model: bool, fresh: bool = False,
-          decision_date: str = DECISION_DATE) -> int:
+          decision_date: str = DECISION_DATE, sources_dir: Path | None = None,
+          issuer: str = ISSUER) -> int:
     if fresh:
         # The document registry is global and deduped on SHA-256: the same
         # bytes are the same document, and a file already registered is
@@ -97,7 +98,7 @@ def build(run_id: str, *, use_model: bool, fresh: bool = False,
                  f"with --run, or delete the database to start over.")
             return 2
 
-        sources = settings.sources_dir
+        sources = sources_dir or settings.sources_dir
         if not sources.exists():
             _say(f"No bundled documents at {sources}. The demo reads the "
                  f"supplied package from data/sources.")
@@ -108,6 +109,14 @@ def build(run_id: str, *, use_model: bool, fresh: bool = False,
             _say("No model is configured. Set GROQ_API_KEY or GEMINI_API_KEY, or "
                  "run without --model to use the hand annotations.")
             return 2
+        # The hand annotations are one issuer's answer key. Pointed at another
+        # issuer's documents they match nothing, and every field would come
+        # out "not found" for a reason that has nothing to do with the system.
+        if not use_model and sources != settings.sources_dir:
+            _say(f"{sources} is not the annotated package, and without --model "
+                 f"the hand annotations stand in for the reader. They are "
+                 f"Tonbo's and would match nothing here. Add --model.")
+            return 2
         model_name = llm.model if use_model else ""
 
         ensure_demo_users(db)
@@ -115,12 +124,12 @@ def build(run_id: str, *, use_model: bool, fresh: bool = False,
         reviewer = people["reviewer"]
 
         policy = load_policy()
-        db.add(Run(run_id=run_id, issuer=ISSUER, stage="documents",
+        db.add(Run(run_id=run_id, issuer=issuer, stage="documents",
                    policy_hash=policy.hash,
                    model_name=model_name, decision_date=decision_date))
         db.flush()
         audit.record(db, run_id, "run.created", actor=reviewer.display_name,
-                     actor_kind="human", subject=ISSUER,
+                     actor_kind="human", subject=issuer,
                      payload={"policy_version": policy.version,
                               "policy_hash": policy.hash,
                               "decision_date": decision_date}, commit=True)
@@ -185,7 +194,7 @@ def build(run_id: str, *, use_model: bool, fresh: bool = False,
         _rule("outputs")
         try:
             result = release(db, run_id, reviewer=reviewer.display_name, user=reviewer,
-                             issuer=ISSUER, exposure=case.exposure_for(db, run_id),
+                             issuer=issuer, exposure=case.exposure_for(db, run_id),
                              model_name=model_name)
         except NothingToRelease as exc:
             _say(f"  Refused: {exc}")
@@ -287,9 +296,16 @@ def main(argv: list[str] | None = None) -> int:
                              "the document registry and every reviewer "
                              "decision, then rebuild from the documents on "
                              "disk")
+    parser.add_argument("--sources", type=Path,
+                        help="read another issuer's documents instead of the "
+                             "bundled package, e.g. data/issuers/atomberg. "
+                             "Needs --model: the hand annotations are Tonbo's")
+    parser.add_argument("--issuer", default=ISSUER,
+                        help=f"the issuer the run is about (default: {ISSUER})")
     args = parser.parse_args(argv)
     return build(args.run, use_model=args.model, fresh=args.fresh,
-                 decision_date=args.decision_date)
+                 decision_date=args.decision_date, sources_dir=args.sources,
+                 issuer=args.issuer)
 
 
 if __name__ == "__main__":

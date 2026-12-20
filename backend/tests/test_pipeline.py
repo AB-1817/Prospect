@@ -199,6 +199,36 @@ class TestSecondPass:
         assert any("not corroborated" in a for a in row.gate_report["advisories"]), (
             "and the reader is told so")
 
+    def test_a_sentence_and_the_figure_inside_it_are_not_two_answers(
+            self, db, rhp_doc):
+        """One line of the prospectus states both share counts.
+
+        "57,282,100 Equity Shares bearing face value of Rs 2 each" holds two
+        figures, so the narrowing step rightly refuses to guess between them
+        and hands the sentence back whole. The second reader's bare figure
+        was narrowed before the comparison and the first reader's sentence was
+        not, so the two sides were prepared differently and the difference was
+        reported as the readers contradicting each other. Both were right.
+        Post-issue share capital was refused this way in the December
+        measurement.
+        """
+        sentence = Extraction(
+            found=True, value="57,282,100 Equity Shares bearing face value of Rs 2 each",
+            unit="SHARES", period="", page=84,
+            quote="57,282,100 Equity Shares bearing face value", confidence=0.9)
+        bare = sentence.model_copy(update={"value": "57,282,100"})
+        llm = SecondReader(sentence, bare)
+        report = ExtractionPipeline(db, RUN, llm=llm).run(
+            rhp_doc, only=["post_issue_shares"])
+
+        row = db.query(ExtractedField).filter_by(
+            field_key="post_issue_shares").order_by(
+            ExtractedField.id.desc()).first()
+        assert row is not None
+        assert "disagree" not in (row.missing_reason or ""), (
+            f"held as a contradiction: {row.missing_reason}")
+        assert report.failed == 0
+
 
 class TestRouting:
     def test_the_prompt_carries_only_a_few_pages(self, db, rhp_doc):

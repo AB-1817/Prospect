@@ -310,13 +310,30 @@ class ExtractionPipeline:
         # second reader that answers "Up to 12,174,046 Equity Shares" has
         # read the same figure, and comparing its sentence against the first
         # reader's number would report a contradiction that is not there.
-        a = _num(first.value) if spec.is_numeric else first.value
+        # Both sides are narrowed the same way. Narrowing only one of them is
+        # what made a sentence and the figure inside it look like two
+        # different answers.
+        a = _num(_figure_in(first.value)) if spec.is_numeric else first.value
         b = (_num(_figure_in(other.value)) if spec.is_numeric
              else other.value)
-        if spec.is_numeric and b is None:
-            # It answered, but not with a figure this field can be compared
-            # against. That is not evidence against a reading the page has
-            # already proved, so the reading stands, uncorroborated.
+        if spec.is_numeric and (a is None or b is None):
+            # One of the two cannot be reduced to a figure, so there is
+            # nothing to compare and no disagreement to report.
+            #
+            # `b is None`: the second reader answered, but not with a figure.
+            #
+            # `a is None`: the *first* reading is a sentence holding more than
+            # one figure, which `_figure_in` rightly refuses to guess between.
+            # "57,282,100 Equity Shares bearing face value of Rs 2 each" holds
+            # both 57,282,100 and 2, so it comes back whole and `_num` cannot
+            # parse it -- while the second reader's value was narrowed before
+            # the comparison. The two sides were prepared differently, and the
+            # mismatch that caused was reported as a contradiction between the
+            # readers. It was ours. Post-issue share capital was refused this
+            # way in the December measurement with both readers correct.
+            #
+            # Either way the first reading has already been proved against the
+            # page by the gate, so it stands, uncorroborated.
             return other, None
         agrees, why = second_pass_agrees(a, b)
         if agrees:
