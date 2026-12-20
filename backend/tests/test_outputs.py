@@ -168,8 +168,9 @@ def test_a_withheld_field_is_declared_in_the_note(tonbo_full, tmp_path):
     assert "pat_fy26" in body
 
 
-def test_the_exposure_advisory_travels_into_the_note(tonbo_full, tmp_path, sources):
-    expo = read_exposure(EXPOSURE_DECK)
+def test_the_exposure_advisory_travels_into_the_note(tonbo_full, tmp_path,
+                                                    sources, exposure_deck):
+    expo = read_exposure(exposure_deck)
     built = ap.build(tonbo_full, RUN, exposure=expo)
     body = _text(word_gen.generate(built, tmp_path / "note.docx"))
     assert "902.71" in body

@@ -436,8 +436,13 @@ class TestWitnesses:
             primary = gold.get(witness.key)
             assert witness.numeric() == primary.numeric(), witness.key
 
-    def test_every_witness_survives_the_gate(self, gold, gate):
-        """Including the two that were read by OCR off a newspaper scan."""
+    def test_every_witness_survives_the_gate(self, gold, gate, reads_scans):
+        """Including the two that were read by OCR off a newspaper scan.
+
+        Those two need an OCR engine or the cache of one's output, so this
+        skips where neither exists rather than reporting the gate's correct
+        refusal of an unreadable page as a failure.
+        """
         failures = []
         for witness in gold.witnesses:
             result, pages = gate(witness)

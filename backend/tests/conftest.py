@@ -61,6 +61,56 @@ def sources():
         pytest.skip("the supplied case documents are not on this machine")
 
 
+def can_read_a_scan() -> bool:
+    """Whether a scanned page can be turned into text on this machine.
+
+    Two of the gold set's witnesses are read off scans of newspaper pages, so
+    they need either an OCR engine or the cache of what one already produced.
+    The cache lives in storage/, which is not in the repository, so on a fresh
+    clone without Tesseract installed those witnesses cannot be read at all.
+
+    That is not a defect in the gate -- the gate refuses them correctly, with
+    "quoted text is not on page 1" -- and a test that fails for that reason
+    teaches people to ignore failures.
+    """
+    from backend.config import settings
+    from backend.services.parser.ocr import available_engines
+
+    if available_engines():
+        return True
+    cache = settings.storage_dir / "ocr"
+    return cache.exists() and any(cache.iterdir())
+
+
+@pytest.fixture
+def reads_scans():
+    if not can_read_a_scan():
+        pytest.skip("no OCR engine is installed and storage/ocr holds no "
+                    "cached text, so a scanned page cannot be read here. "
+                    "Install Tesseract to run this.")
+
+
+@pytest.fixture
+def exposure_deck():
+    """Skip a test that needs the capital market exposure summary.
+
+    That one document is deliberately not in the repository: it is the bank's
+    own position rather than anything about the issuer, so it is the one file
+    whose absence costs the case nothing. A test that reads it therefore has
+    to skip on a clone rather than fail, and has to say which file it wanted
+    -- a test failing for a reason that is not a defect teaches people to
+    ignore failures.
+    """
+    from backend.config import settings
+
+    path = (settings.sources_dir / "03_Redacted_Internal_Data"
+            / "Capital Market Exposure as on Sep 2026.pptx")
+    if not path.exists():
+        pytest.skip(f"{path.name} is not in the repository by design; place "
+                    f"it in {path.parent} to run this test")
+    return path
+
+
 @pytest.fixture
 def db():
     """A fresh in-memory database per test.
