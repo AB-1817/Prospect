@@ -6,11 +6,13 @@
 # demonstrates one case against a fixed package, so the documents are part of
 # the build rather than an upload. Nothing is fetched at runtime.
 #
-# The disk is mounted at /opt/render/project/src/storage because generated
-# workbooks and notes are recorded with a checksum, and a download is refused
-# when the file on disk no longer matches it. On an ephemeral filesystem every
-# release would be unverifiable after the next deploy, so the storage has to
-# outlive the container.
+# Generated workbooks and notes are recorded with a checksum, and a download
+# is refused when the file on disk no longer matches it. On a paid plan we
+# mount a persistent disk at /opt/render/project/src/storage so releases stay
+# verifiable across deploys; on the free plan (which does not support disks)
+# the filesystem is ephemeral, so every redeploy invalidates prior releases
+# and the demo must be re-run. To restore persistence, uncomment the `disk:`
+# block below and move the service to the Starter plan.
 
 services:
   - type: web
@@ -23,10 +25,10 @@ services:
     #   python -m backend.users add <name> "<display name>" approver
     startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
-    disk:
-      name: prospect-storage
-      mountPath: /opt/render/project/src/storage
-      sizeGB: 1
+    # disk:
+    #   name: prospect-storage
+    #   mountPath: /opt/render/project/src/storage
+    #   sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.2"
