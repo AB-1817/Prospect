@@ -5,22 +5,32 @@
 
 # Supplied case data.
 #
-# The hackathon package is not ours to redistribute, and part of it is
-# classified Confidential: 03_Redacted_Internal_Data holds the investment
-# policy extract and the capital market exposure summary. The governance
-# rules for this case forbid putting those in a repository, and the same
-# rule is enforced in the code (services/parser/ocr.py refuses to send a
-# confidential page to a remote engine).
+# This repository is PRIVATE, and the owner has authorised the case package to
+# be kept in it so that a clone is complete and runnable. The package's own
+# governance file classifies it Confidential and says: "Do not upload
+# confidential or restricted information to an unapproved public AI service,
+# repository or collaboration platform." A private repository is not a public
+# one; whether this GitHub account is an approved platform for the engagement
+# is the owner's judgement and they have made it. **If this repository is ever
+# made public, data/ must be removed from its history first, not merely
+# deleted from the tip.**
 #
-# To run the full test suite, place the supplied package in data/sources/.
-data/sources/
+# One file is held back regardless: the capital market exposure summary, which
+# is the internal position of the bank rather than anything about the issuer.
+data/sources/03_Redacted_Internal_Data/*.pptx
 
-# Runtime state. storage/ holds copies of every ingested document and the
-# OCR cache, which contains the recognised text of the confidential policy
-# extract -- the same content as the document itself.
+# Runtime state. storage/ stays out: it is 74 MB of regenerable cache, it
+# holds a second copy of every ingested document, and storage/demo_credentials
+# .txt holds live account passwords. `python -m backend.demo` rebuilds all of
+# it from data/sources, so nothing is lost by its absence.
 storage/
-*.db
+
+# prospect.db is tracked, by the owner's instruction, so a clone has the seeded
+# case without rebuilding it. Two consequences worth knowing: it carries the
+# ingested text of the confidential policy extract, and being a binary it will
+# conflict rather than merge if two people commit it.
 *.sqlite3
+*.backup.db
 # SQLite's write-ahead log and shared-memory files hold pages not yet folded
 # into the .db, so they carry the same ingested document text -- including the
 # confidential policy extract. `*.db` does not match them.
@@ -55,6 +65,7 @@ node_modules/
 .DS_Store
 Thumbs.db
 
-# Additional issuers downloaded for multi-issuer testing. Public documents,
-# but large, and not ours to redistribute.
-data/issuers/
+# Additional issuers downloaded for multi-issuer testing: Atomberg's and
+# Svatantra's prospectuses, anchor letters and price band ads. Public filings,
+# fetched from the issuers' own sites and the exchanges, and tracked so the
+# multi-issuer harness runs on a clone. 23 MB.
