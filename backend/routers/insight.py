@@ -22,6 +22,7 @@ from backend.services import (
     audit,
     capacity,
     case,
+    entities as entity_registry,
     ingest,
     lifecycle,
     package,
@@ -97,6 +98,16 @@ def exposure_capacity(bid_cr: str = Query(default="40"),
     """Test one bid against every limit and name the one that binds."""
     who.require_at_least("reviewer", "reading the bank's exposure capacity")
     return capacity.assess(case.current(db, run), _amount(bid_cr, "the bid"))
+
+
+@router.get("/entities")
+def entities(run: Run = Depends(get_run), db: Session = Depends(get_db)) -> dict:
+    """The parties this case can name, for the group concentration cap.
+
+    Naming them is what a document can settle. The exposure to each is in
+    the bank's own books, and this says so rather than estimating it.
+    """
+    return entity_registry.group_exposure_note(case.current(db, run))
 
 
 @router.get("/risk-flags")

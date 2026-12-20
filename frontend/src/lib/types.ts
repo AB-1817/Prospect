@@ -482,6 +482,20 @@ export interface Capacity {
   };
 }
 
+export interface GroupNote {
+  entities: Array<{
+    name: string;
+    role: string;
+    page: number | null;
+    document: string;
+    normalised: string;
+  }>;
+  named: number;
+  group_companies: { text: string | null; page: number | null; note: string };
+  what_is_missing: string;
+  so_the_check: string;
+}
+
 export interface RiskFlag {
   key: string;
   title: string;
