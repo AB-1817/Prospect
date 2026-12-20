@@ -172,6 +172,17 @@ lots. Say the sentence on the amber banner out loud:
 **Questions for the analyst.** Revenue down 22.7%, profit down 30.1%, a loss
 in the quarter before the offer, ten customers at 77.8% of revenue.
 
+**Litigation, related parties, the audit opinion.** These used to say "not
+assessed". They now carry a state read from the prospectus:
+
+> "Litigation comes back *disclosed items found* — not because we judged
+> anything, but because the document says 'except as stated below, there is
+> no outstanding material civil litigation', and that sentence contains a
+> denial without being one. The audit opinion comes back *disclosed none*,
+> with the auditors' own sentence and its page. And if we had read the pages
+> and found nothing, it would say *no disclosure found*, which is not the
+> same as 'there are none'. That distinction is the whole feature."
+
 > "Each one names the figures it rests on and the pages they came from, and
 > each ends in questions, not a verdict. There is no score here and no
 > recommendation. The ones that say *not assessed* say so because this system
@@ -239,9 +250,9 @@ Three things, in this order.
 2. Scroll to **Measured accuracy** — the live figures, from
    `python -m backend.evaluate --live`:
 
-   > "Forty-six fields, read live. Twenty-nine correct and accepted. Ten wrong
+   > "Forty-six fields, read live by Groq. Twenty-seven correct and accepted. Ten wrong
    > readings stopped, including the model offering ₹727.57 Mn and the June
-   > quarter's loss where FY2026 was asked for. Three **correct** readings
+   > quarter's loss where FY2026 was asked for. Five **correct** readings
    > still refused by checks of ours — our defect, and it costs coverage, not
    > correctness. And separately, with no model at all: eighty-three wrong
    > neighbouring figures offered to the gate, none accepted."
