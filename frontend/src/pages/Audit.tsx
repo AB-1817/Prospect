@@ -22,18 +22,23 @@ import {
 export function Audit({ runId }: { runId: string }) {
   const [rows, setRows] = useState<AuditRow[] | null>(null);
   const [chain, setChain] = useState<Chain | null>(null);
+  const [verifiedAt, setVerifiedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const canReview = useCanReview();
 
   const load = useCallback(() => {
+    setError(null);
     api
       .get<AuditRow[]>(`/api/runs/${runId}/audit`)
       .then(setRows)
       .catch((cause) => setError((cause as Error).message));
     api
       .get<Chain>(`/api/runs/${runId}/audit/verify`)
-      .then(setChain)
+      .then((c) => {
+        setChain(c);
+        setVerifiedAt(new Date().toLocaleTimeString());
+      })
       .catch(() => undefined);
   }, [runId]);
 
@@ -41,8 +46,10 @@ export function Audit({ runId }: { runId: string }) {
 
   async function verify() {
     setChecking(true);
+    setError(null);
     try {
       setChain(await api.get<Chain>(`/api/runs/${runId}/audit/verify`));
+      setVerifiedAt(new Date().toLocaleTimeString());
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -51,6 +58,7 @@ export function Audit({ runId }: { runId: string }) {
   }
 
   function save(path: string, name: string) {
+    setError(null);
     saveFile(`/api/runs/${runId}/${path}`, name).catch((cause: Error) =>
       setError(cause.message),
     );
@@ -93,6 +101,11 @@ export function Audit({ runId }: { runId: string }) {
               {chain.intact
                 ? `Intact — ${chain.length} events`
                 : `Broken at event ${chain.broken_at}`}
+              {verifiedAt && (
+                <span className="ml-2 font-normal text-slate-500">
+                  (checked at {verifiedAt})
+                </span>
+              )}
             </p>
             <p className="mt-0.5 text-slate-600">{chain.detail}</p>
           </div>

@@ -184,14 +184,37 @@ def run_extraction(body: ExtractionIn, run: Run = Depends(get_run),
 
     # The model runs on someone else's machine. Only public papers go to it,
     # whoever is asking.
-    readable = [d for d in targets if who.may_read(d.confidentiality)
-                and may_send(llm, d)]
-    skipped = [d.file_name for d in targets if d not in readable]
-
+    #
+    # A document can be passed over for four different reasons, and a run
+    # that reads nothing used to look exactly like a button that does
+    # nothing. Each is now named against the file it applies to.
+    catalogue = load_catalogue()
     pipeline = ExtractionPipeline(db, run.run_id, llm=llm)
-    reports = []
-    for doc in readable:
+    reports, skipped = [], []
+
+    def passed_over(doc: Document, why: str) -> None:
+        skipped.append({"document": doc.file_name, "reason": why})
+
+    for doc in targets:
+        if not who.may_read(doc.confidentiality):
+            passed_over(doc, f"classified {doc.confidentiality.value}; your "
+                             f"role may not read its contents")
+            continue
+        if not may_send(llm, doc):
+            passed_over(doc, f"classified {doc.confidentiality.value}. Only a "
+                             f"public document is sent to a model on another "
+                             f"machine, so this one is never read by one. "
+                             f"Reclassify it if it is in fact public.")
+            continue
         if doc.page_count == 0 or not _has_readable_text(doc):
+            passed_over(doc, "no extractable text. If it is a scan, run "
+                             "python -m backend.ocr_pass first")
+            continue
+        wanted = [s for s in catalogue if s.sought_in(doc.doc_type.value)]
+        if not wanted:
+            passed_over(doc, f"registered as {doc.doc_type.value!r}, and no "
+                             f"field in the catalogue is read from that kind "
+                             f"of document")
             continue
         report = pipeline.run(doc, only=body.only)
         reports.append({"document": doc.file_name, **report.summary()})
@@ -204,8 +227,11 @@ def run_extraction(body: ExtractionIn, run: Run = Depends(get_run),
                  payload={"reports": reports, "conflicts_opened": len(opened),
                           "skipped_for_classification": skipped})
     db.commit()
+    read = sum(r["fields"] for r in reports)
     return {"reports": reports, "conflicts_opened": len(opened),
-            "skipped_for_classification": skipped,
+            "documents_read": len(reports), "fields_read": read,
+            "skipped": skipped,
+            "nothing_was_read": not reports,
             "cache": cache_stats()}
 
 

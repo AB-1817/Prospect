@@ -110,10 +110,16 @@ def classify(file_name: str, folder: str = "") -> Classification:
 
 
 def next_doc_id(db: Session, doc_type: DocumentType) -> str:
-    n = db.execute(
-        select(Document).where(Document.doc_type == doc_type)
+    prefix = f"{doc_type.value.upper()}-"
+    existing_ids = db.execute(
+        select(Document.doc_id).where(Document.doc_id.like(f"{prefix}%"))
     ).scalars().all()
-    return f"{doc_type.value.upper()}-{len(n) + 1:03d}"
+    highest = 0
+    for doc_id in existing_ids:
+        tail = doc_id[len(prefix):]
+        if tail.isdigit():
+            highest = max(highest, int(tail))
+    return f"{prefix}{highest + 1:03d}"
 
 
 def ingest_file(

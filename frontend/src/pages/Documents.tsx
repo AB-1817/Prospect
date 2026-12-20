@@ -25,6 +25,27 @@ const RANK_NOTE: Record<number, string> = {
 /** Templates and the bank's own papers supply no figure about the issuer. */
 const NOT_EVIDENCE = new Set(["template", "previous_note", "policy", "exposure"]);
 
+const DOC_TYPES = [
+  "rhp",
+  "exchange",
+  "price_band_ad",
+  "anchor",
+  "results",
+  "rating",
+  "policy",
+  "exposure",
+  "snapshot",
+  "previous_note",
+  "template",
+] as const;
+
+const CONFIDENTIALITIES = [
+  "public",
+  "internal",
+  "confidential",
+  "restricted",
+] as const;
+
 export function Documents({
   runId,
   onChange,
@@ -38,6 +59,10 @@ export function Documents({
   const [dating, setDating] = useState<DocumentRow | null>(null);
   const [date, setDate] = useState("");
   const [why, setWhy] = useState("");
+  const [reclassifying, setReclassifying] = useState<DocumentRow | null>(null);
+  const [newDocType, setNewDocType] = useState("rhp");
+  const [newConfidentiality, setNewConfidentiality] = useState("public");
+  const [reclassifyWhy, setReclassifyWhy] = useState("");
   const canReview = useCanReview();
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -75,6 +100,35 @@ export function Documents({
       setDating(null);
       setDate("");
       setWhy("");
+      load();
+      onChange();
+    } catch (cause) {
+      setError((cause as Error).message);
+    }
+  }
+
+  function startReclassify(row: DocumentRow) {
+    setReclassifying(row);
+    setNewDocType(row.doc_type);
+    setNewConfidentiality(row.confidentiality);
+    setReclassifyWhy("");
+    setError(null);
+  }
+
+  async function saveClassification() {
+    if (!reclassifying) return;
+    setError(null);
+    try {
+      await api.put(
+        `/api/runs/${runId}/documents/${reclassifying.id}/classification`,
+        {
+          doc_type: newDocType,
+          confidentiality: newConfidentiality,
+          rationale: reclassifyWhy,
+        },
+      );
+      setReclassifying(null);
+      setReclassifyWhy("");
       load();
       onChange();
     } catch (cause) {
@@ -210,6 +264,14 @@ export function Documents({
                         {row.confidentiality}
                         {!row.readable && " · not readable by you"}
                       </span>
+                      {canReview && (
+                        <button
+                          onClick={() => startReclassify(row)}
+                          className="block text-[11px] text-slate-500 underline-offset-2 hover:text-ink hover:underline"
+                        >
+                          Reclassify
+                        </button>
+                      )}
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums text-slate-600">
                       {row.page_count || "—"}
@@ -236,6 +298,48 @@ export function Documents({
           </div>
         )}
       </Card>
+
+      {reclassifying && (
+        <Card title={`Reclassify ${reclassifying.file_name}`}>
+          <div className="flex flex-wrap items-center gap-2 px-4 py-3 text-xs">
+            <select
+              aria-label="Document type"
+              value={newDocType}
+              onChange={(e) => setNewDocType(e.target.value)}
+              className="rounded border border-slate-300 bg-white px-2 py-1"
+            >
+              {DOC_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Confidentiality"
+              value={newConfidentiality}
+              onChange={(e) => setNewConfidentiality(e.target.value)}
+              className="rounded border border-slate-300 bg-white px-2 py-1"
+            >
+              {CONFIDENTIALITIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              placeholder="Reason for reclassifying"
+              value={reclassifyWhy}
+              onChange={(e) => setReclassifyWhy(e.target.value)}
+              className="min-w-[240px] flex-1 rounded border border-slate-300 px-2 py-1"
+            />
+            <Button variant="primary" onClick={saveClassification}>
+              Save
+            </Button>
+            <Button onClick={() => setReclassifying(null)}>Cancel</Button>
+          </div>
+        </Card>
+      )}
 
       {dating && (
         <Card title={`When was ${dating.file_name} first public?`}>
