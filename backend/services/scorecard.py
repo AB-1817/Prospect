@@ -33,10 +33,12 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field as dc_field
 from decimal import Decimal
+from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.config import BASE_DIR, settings
 from backend.models.core import (
     AuditEvent,
     ExtractedField,
@@ -363,25 +365,111 @@ def _productivity(db: Session, run_id: str) -> Measure:
         select(AuditEvent).where(AuditEvent.run_id == run_id)
         .order_by(AuditEvent.seq)
     ).scalars().all()
+    # From the first event to the release that run produced. Taking the
+    # last event instead counted everything done to the case afterwards --
+    # a reviewer's correction a day later, a second extraction pass that
+    # evening -- and called it machine time.
     elapsed = None
+    released = next((e for e in events if e.action == "output.generated"), None)
     if len(events) >= 2:
-        elapsed = round((events[-1].at - events[0].at).total_seconds(), 1)
+        end = released.at if released is not None else events[-1].at
+        elapsed = round(max(0.0, (end - events[0].at).total_seconds()), 1)
+    baseline = manual_baseline()
+    human = sum(_minutes(t.get("minutes")) for t in baseline.get("tasks") or [])
+    machine = (elapsed or 0) / 60
+    value = caveats = None
+    detail = {"verified_readings": len(verified),
+              "fields_attempted": len(fields),
+              "audit_events": len(events),
+              "machine_seconds": elapsed,
+              "machine_seconds_measured_to": ("the first release"
+                                              if released is not None
+                                              else "the last recorded event"),
+              "manual_minutes": human or None,
+              "timed_by": baseline.get("timed_by") or None,
+              "timed_on": baseline.get("timed_on") or None,
+              "scope": " ".join(str(baseline.get("scope") or "").split()) or None}
+
+    seeded = _seeded(db, run_id)
+    if baseline.get("measured") and human > 0 and seeded:
+        # The same rule as extraction accuracy. A seeded run did not read
+        # the document at all, so its elapsed time is the time to replay
+        # annotations, and comparing that with a person reading 554 pages
+        # would produce a number flattering to the point of dishonesty.
+        caveats = ["Not measured on this run: the readings were seeded from "
+                   "the hand annotations, so the run's elapsed time is the "
+                   "time to replay them, not the time to read the document. "
+                   "Run with --model and time the same scope.",
+                   f"A manual timing of {human:.0f} minutes is on file, "
+                   f"waiting for a live run to compare against."]
+        method = ("A person timed the same work by hand. The comparison is "
+                  "held until a run that actually read the document, "
+                  "because a seeded run's time is not the system's time.")
+    elif baseline.get("measured") and human > 0:
+        saved = max(0.0, human - machine)
+        value = (Decimal(saved * 100 / human).quantize(Decimal("0.01"))
+                 if human else None)
+        caveats = [f"Timed by {baseline.get('timed_by') or 'the team'}"
+                   + (f" on {baseline['timed_on']}" if baseline.get("timed_on")
+                      else "")
+                   + f": {human:.0f} minutes by hand against "
+                     f"{machine:.1f} minutes of machine time.",
+                   "The machine time is the run's own audit trail, start to "
+                   "end. It excludes the reviewer's reading, which this "
+                   "comparison does not attempt to replace."]
+        caveats += [" ".join(str(c).split()) for c in baseline.get("caveats") or []]
+        method = ("A person timed the same work by hand and the figure was "
+                  "entered in data/manual_baseline.yaml. The reduction is "
+                  "that timing against the run's own elapsed time, and both "
+                  "numbers are shown rather than only the ratio.")
+    else:
+        caveats = ["Not measured. A manual baseline has to be timed by the "
+                   "team and entered in data/manual_baseline.yaml; the file "
+                   "says how. No baseline is assumed, and none is estimated."]
+        method = ("The system records the readings it produced and the time "
+                  "it took. The reduction the rubric asks for is measured "
+                  "against a human drafting the same note, which this system "
+                  "cannot observe and will not estimate.")
+
     return Measure(
         key="productivity", title="Productivity",
-        value=None, numerator=len(verified), denominator=len(fields),
-        method=("The system records the readings it produced and the time it "
-                "took. The reduction the rubric asks for is measured against "
-                "a human drafting the same note, which this system cannot "
-                "observe and will not estimate."),
-        basis="readings produced in this run",
+        value=value, numerator=len(verified), denominator=len(fields),
+        method=method,
+        basis=("a timed manual draft against this run" if value is not None
+               else "readings produced in this run"),
         target=TARGETS["productivity"],
-        caveats=["A manual baseline has to be timed by the team and entered "
-                 "alongside this figure. No baseline is assumed here."],
-        detail={"verified_readings": len(verified),
-                "fields_attempted": len(fields),
-                "audit_events": len(events),
-                "machine_seconds": elapsed},
+        caveats=caveats,
+        detail=detail,
     )
+
+
+BASELINE = BASE_DIR / "backend" / "data" / "manual_baseline.yaml"
+
+
+def manual_baseline() -> dict:
+    """The team's own timing, if they have recorded one.
+
+    An authorised or updated timing can be dropped at
+    storage/manual_baseline.yaml, which git ignores, and is used in
+    preference -- the same arrangement as the bank position.
+    """
+    import yaml
+
+    override = Path(settings.storage_dir) / "manual_baseline.yaml"
+    path = override if override.exists() else BASELINE
+    if not path.exists():
+        return {}
+    try:
+        return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError:
+        return {}
+
+
+def _minutes(value) -> float:
+    try:
+        return max(0.0, float(value))
+    except (TypeError, ValueError):
+        return 0.0
 
 
 def _auditability(db: Session, run_id: str, ap: Appraisal) -> Measure:

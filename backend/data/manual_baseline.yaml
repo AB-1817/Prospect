@@ -1,0 +1,40 @@
+# How long the same work takes a person, timed by the team.
+#
+# This is the one measure the system cannot take for itself. The rubric asks
+# for a reduction against a manual first draft, and a manual first draft is a
+# measurement of people. Until somebody times one, Productivity reports "not
+# measured" -- not a zero, which would be a claim, and not an estimate, which
+# would be an invention.
+#
+# To record a timing: fill in one entry per task below, delete `measured:
+# false`, and run `python -m backend.evaluate` (or just reload the scorecard).
+# Nothing else needs changing.
+#
+# Time the same scope the system covers, and say honestly what was included:
+# reading the pages, keying the figures, checking them a second time, and
+# writing the section. Do not time only the typing.
+
+measured: false
+
+#: Who timed it and when, so a reader can ask them about it.
+timed_by: ""
+timed_on: ""
+
+#: What the person was asked to produce, in their words.
+scope: >-
+  A first draft of one IC Note section from the Tonbo RHP, with every figure
+  keyed from the document and checked once against the page.
+
+#: One entry per timed task. minutes is the human time; the system's own time
+#: for the same run is measured automatically from the audit trail.
+tasks: []
+  # - task: "IPO Working: extract and key the 25 critical fields"
+  #   minutes: 0
+  #   note: "what was included, and anything that went wrong"
+  # - task: "IC Note: draft the financial performance section"
+  #   minutes: 0
+  #   note: ""
+
+#: Anything that would make the comparison unfair in either direction.
+caveats: []
+  # - "The analyst had worked this issuer before and knew where to look."

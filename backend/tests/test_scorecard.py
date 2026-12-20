@@ -201,3 +201,78 @@ class TestTheScorecard:
         measure = sc.build(tonbo, RUN, ap.build(tonbo, RUN)).get("auditability")
         assert measure.value == Decimal(0)
         assert measure.caveats
+
+
+class TestProductivity:
+    """The one measure that needs a person, and must not be invented."""
+
+    def _timing(self, tmp_path, monkeypatch, **body):
+        import yaml
+
+        from backend.config import settings
+        from backend.services import scorecard as sc_mod
+
+        path = tmp_path / "manual_baseline.yaml"
+        path.write_text(yaml.safe_dump({
+            "measured": True, "timed_by": "A. Analyst", "timed_on": "2026-12-20",
+            "scope": "one section", "tasks": [{"task": "draft", "minutes": 120}],
+            "caveats": [], **body}), encoding="utf-8")
+        monkeypatch.setattr(settings, "storage_dir", tmp_path)
+        return sc_mod
+
+    def test_without_a_timing_it_reports_not_measured(self, tonbo_full):
+        m = sc.build(tonbo_full, RUN, ap.build(tonbo_full, RUN)).get("productivity")
+        assert m.value is None
+        assert not m.measured
+        assert "manual_baseline.yaml" in m.caveats[0]
+
+    def test_a_timing_on_a_seeded_run_is_held_rather_than_reported(
+            self, tonbo_full, tmp_path, monkeypatch):
+        """A seeded run replayed annotations; it did not read the document."""
+        self._timing(tmp_path, monkeypatch)
+        from backend.models.core import ExtractedField
+        from backend.services.extractor.annotations import ANNOTATOR
+
+        tonbo_full.query(ExtractedField).first().model_name = ANNOTATOR
+        tonbo_full.commit()
+        m = sc.build(tonbo_full, RUN, ap.build(tonbo_full, RUN)).get("productivity")
+        assert m.value is None
+        assert "seeded" in m.caveats[0]
+        assert "120 minutes is on file" in m.caveats[1]
+
+    def test_a_timing_on_a_live_run_is_reported_with_both_numbers(
+            self, tonbo_full, tmp_path, monkeypatch):
+        self._timing(tmp_path, monkeypatch)
+        from backend.services import audit
+
+        audit.record(tonbo_full, RUN, "run.created", actor="t", commit=True)
+        audit.record(tonbo_full, RUN, "output.generated", actor="t", commit=True)
+        m = sc.build(tonbo_full, RUN, ap.build(tonbo_full, RUN)).get("productivity")
+        assert m.value is not None and 0 <= m.value <= 100
+        assert "A. Analyst" in m.caveats[0]
+        assert "120 minutes by hand" in m.caveats[0]
+        assert m.detail["manual_minutes"] == 120
+
+    def test_a_file_that_says_it_is_not_measured_is_not_used(
+            self, tonbo_full, tmp_path, monkeypatch):
+        self._timing(tmp_path, monkeypatch, measured=False)
+        m = sc.build(tonbo_full, RUN, ap.build(tonbo_full, RUN)).get("productivity")
+        assert m.value is None
+
+    def test_machine_time_stops_at_the_release(self, tonbo_full):
+        """Not at the last event: a correction a day later is not machine time."""
+        from datetime import timedelta
+
+        from backend.models.core import AuditEvent
+        from backend.services import audit
+
+        audit.record(tonbo_full, RUN, "run.created", actor="t", commit=True)
+        audit.record(tonbo_full, RUN, "output.generated", actor="t", commit=True)
+        audit.record(tonbo_full, RUN, "field.corrected", actor="t", commit=True)
+        late = tonbo_full.query(AuditEvent).order_by(AuditEvent.seq.desc()).first()
+        late.at = late.at + timedelta(days=1)
+        tonbo_full.commit()
+
+        m = sc.build(tonbo_full, RUN, ap.build(tonbo_full, RUN)).get("productivity")
+        assert m.detail["machine_seconds"] < 60
+        assert m.detail["machine_seconds_measured_to"] == "the first release"

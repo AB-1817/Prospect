@@ -12,6 +12,7 @@ import { api } from "../lib/api";
 import { useCanReview } from "../lib/session";
 import type {
   Capacity,
+  GroupNote,
   Explained,
   PointInTime,
   RiskFlag,
@@ -189,6 +190,26 @@ const crore = (v: string | null) =>
     ? "—"
     : `₹${Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 })} Cr`;
 
+/** Who the group cap is about. Naming them is what a document can settle. */
+function Group({ runId }: { runId: string }) {
+  const { data, error } = useLoad<GroupNote>(`/api/runs/${runId}/entities`);
+  if (error || !data) return null;
+  return (
+    <div className="border-t border-slate-150 px-4 py-2 text-[11px]">
+      <p className="text-slate-600">
+        <span className="font-medium">The group, by name:</span>{" "}
+        {data.entities.map((e) => `${e.name} (${e.role}, p.${e.page ?? "—"})`).join("; ")}
+        {data.group_companies.page ? (
+          <> Group companies are listed at p.{data.group_companies.page}.</>
+        ) : null}
+      </p>
+      <p className="mt-1 text-assumed">
+        Missing: {data.what_is_missing}. So {data.so_the_check}.
+      </p>
+    </div>
+  );
+}
+
 function Exposure({ runId }: { runId: string }) {
   const [bid, setBid] = useState("40");
   const [asked, setAsked] = useState("40");
@@ -303,6 +324,7 @@ function Exposure({ runId }: { runId: string }) {
                 </p>
               ))}
           </div>
+          <Group runId={runId} />
         </>
       )}
     </Panel>

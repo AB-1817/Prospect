@@ -808,3 +808,39 @@ fields:
     hint: >-
       The auditors' statement of any qualification, modification or emphasis
       of matter in the examination report, quoted as printed.
+
+  # ------------------------------------------------- who the group is
+  #
+  # The INR 50 crore cap is on exposure to one industry or group, and the
+  # bank cannot look up its exposure to a group it cannot name. These read
+  # the names; nobody computes a group figure from them.
+
+  - key: promoters
+    locate: ["our promoters:", "our promoters are"]
+    label: Promoters
+    group: issuer
+    type: text
+    criticality: non_critical
+    source: rhp
+    sections: ["FRONT MATTER"]
+    hint: >-
+      The names of the promoters as the cover of the offer document lists
+      them, on one line, exactly as printed.
+
+  # The group companies are listed in a table, one name a row, so no single
+  # sentence names them all and a field asking for one would be asking the
+  # reader to assemble a quote the page does not carry. This field captures
+  # the document's own statement about them, which is checkable, and points
+  # a reviewer at the section where the names are.
+  - key: group_companies_statement
+    locate: ["business interest of our group companies",
+             "our group companies have no business interests"]
+    label: Group companies, as the document describes them
+    group: issuer
+    type: text
+    criticality: non_critical
+    source: rhp
+    sections: ["OUR GROUP COMPANIES"]
+    hint: >-
+      The sentence describing the group companies' interest in the company,
+      quoted as printed.
