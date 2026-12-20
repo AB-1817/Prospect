@@ -30,6 +30,29 @@ def exposure_for(db: Session, run_id: str) -> ExposurePosition | None:
     return None
 
 
+def readings(db: Session, run_id: str) -> dict[str, str]:
+    """What the extraction did with each field: verified, failed, missing.
+
+    A field absent from this map was never attempted, which is a different
+    thing from a field that was read and found nothing -- the distinction a
+    qualitative disclosure lives or dies by.
+    """
+    from sqlalchemy import select
+
+    from backend.models.core import ExtractedField
+
+    out: dict[str, str] = {}
+    rows = db.execute(select(ExtractedField.field_key, ExtractedField.status)
+                      .where(ExtractedField.run_id == run_id)
+                      .order_by(ExtractedField.id)).all()
+    rank = {"missing": 0, "failed": 1, "verified": 2}
+    for key, status in rows:
+        name = status.value.lower()
+        if rank.get(name, 0) >= rank.get(out.get(key, ""), -1):
+            out[key] = name
+    return out
+
+
 def current(db: Session, run: Run, as_of: str | None = None) -> Appraisal:
     return appraisal_mod.build(
         db, run.run_id, issuer=run.issuer, exposure=exposure_for(db, run.run_id),

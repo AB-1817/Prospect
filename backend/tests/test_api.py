@@ -13,6 +13,7 @@ from backend.models.core import (
     ExtractedField,
     RunDocument,
 )
+from backend.services.extractor.field_catalogue import load_catalogue
 from backend.tests.conftest import RUN
 from backend.tests.test_trust import REASON
 
@@ -32,7 +33,9 @@ def client(api, people):
 def test_health_reports_what_is_configured(client):
     body = client.get("/api/health").json()
     assert body["status"] == "ok"
-    assert body["catalogue"]["fields"] == 55
+    # Against the catalogue itself: the count is a fact about the file, and
+    # hard-coding it here only means editing two places to add a field.
+    assert body["catalogue"]["fields"] == len(load_catalogue())
     assert body["policy"]["rules"] == 7
     assert "configured" in body["model"]
 
@@ -98,7 +101,7 @@ def test_fields_can_be_filtered_and_a_bad_filter_is_rejected(client):
 
 def test_the_catalogue_shows_what_has_not_been_read(client):
     body = client.get(f"/api/runs/{RUN}/catalogue").json()
-    assert len(body["fields"]) == 55
+    assert len(body["fields"]) == len(load_catalogue())
     keys = {f["key"] for f in body["fields"]}
     read = {r["field_key"] for r in client.get(f"/api/runs/{RUN}/fields").json()}
     assert keys - read, "the catalogue should exceed what the run has read"

@@ -731,3 +731,80 @@ fields:
     hint: >
       Rating assigned and its outlook, with the rated facility. Quote the
       rating line exactly as printed.
+
+  # ---------------------------------------------- qualitative disclosures
+  #
+  # A prospectus states these in prose, usually one sentence per category,
+  # and the sentence is what matters: "there are no outstanding criminal
+  # proceedings" and "except as stated below, there is no outstanding
+  # material civil litigation" mean different things to a committee. Each
+  # field is read as text and verified like any other -- the sentence must
+  # be on the page the reader cites.
+  #
+  # These are not in the answer key, so they are not scored. They feed the
+  # disclosure states on the risk screen, where the quote is shown and a
+  # person decides.
+
+  - key: litigation_criminal_company
+    locate: ["criminal proceedings", "outstanding criminal proceedings initiated against"]
+    label: Criminal proceedings against the company
+    group: legal
+    type: text
+    criticality: non_critical
+    source: rhp
+    sections: ["OUTSTANDING LITIGATION AND MATERIAL DEVELOPMENTS"]
+    hint: >-
+      The sentence stating whether any criminal proceeding is outstanding
+      against the company. Quote it as printed, including "except as stated
+      below" where that appears.
+
+  - key: litigation_civil_company
+    locate: ["material civil litigation", "civil litigation initiated against"]
+    label: Material civil litigation against the company
+    group: legal
+    type: text
+    criticality: non_critical
+    source: rhp
+    sections: ["OUTSTANDING LITIGATION AND MATERIAL DEVELOPMENTS"]
+    hint: >-
+      The sentence stating whether any material civil litigation is
+      outstanding against the company, quoted as printed.
+
+  - key: litigation_statutory_company
+    locate: ["action taken by statutory and regulatory authorities",
+             "statutory or regulatory authorities"]
+    label: Statutory and regulatory action against the company
+    group: legal
+    type: text
+    criticality: non_critical
+    source: rhp
+    sections: ["OUTSTANDING LITIGATION AND MATERIAL DEVELOPMENTS"]
+    hint: >-
+      The sentence stating whether any statutory or regulatory authority has
+      an action outstanding against the company.
+
+  - key: related_party_summary
+    locate: ["summary of related party transactions",
+             "related party transactions as per the requirements"]
+    label: Related-party transactions, as summarised
+    group: legal
+    type: text
+    criticality: non_critical
+    source: rhp
+    sections: ["SUMMARY OF RELATED PARTY TRANSACTIONS"]
+    hint: >-
+      The sentence introducing the summary of related-party transactions,
+      quoted as printed. It establishes that the disclosure exists and where
+      the table is; the amounts are read by a person from that table.
+
+  - key: audit_qualifications
+    locate: ["emphasis of matter", "qualification", "examination report"]
+    label: Auditor's qualifications or emphasis of matter
+    group: legal
+    type: text
+    criticality: non_critical
+    source: rhp
+    sections: ["FINANCIAL INFORMATION", "RESTATED"]
+    hint: >-
+      The auditors' statement of any qualification, modification or emphasis
+      of matter in the examination report, quoted as printed.

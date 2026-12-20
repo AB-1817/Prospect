@@ -268,15 +268,33 @@ class FallbackExtractor:
 def get_extractor() -> GeminiExtractor:
     """The reader this installation uses, with its fallback and second pass.
 
-    Gemini first, Groq behind it, and whichever is configured alone when only
-    one is. With both, the second reading of a critical field comes from the
-    other maker.
+    `settings.reader` names which provider reads first; the other stands
+    behind it when it has a key of its own. Whichever is configured alone is
+    used alone. With both, the second reading of a critical field comes from
+    the other maker, because two models from different makers agreeing is
+    better evidence than one model asked twice.
     """
-    gemini, groq = GeminiExtractor(), GroqExtractor()
-    if not gemini.available:
-        return groq
-    gemini.second = (GroqExtractor(second="") if groq.available
-                     else GeminiExtractor(model=settings.gemini_second_model))
-    if not groq.available:
-        return gemini
-    return FallbackExtractor(gemini, groq)
+    groq, gemini = GroqExtractor(), GeminiExtractor()
+    first, backup = ((gemini, groq) if settings.reader.strip().lower() == "gemini"
+                     else (groq, gemini))
+    if not first.available:
+        return backup
+    if backup.available:
+        # The other maker reads critical fields a second time, with its own
+        # best model: a cross-maker second reading is the strong case, and
+        # there is no reason to weaken it by reaching for a smaller model.
+        first.second = (GroqExtractor(second="")
+                        if isinstance(backup, GroqExtractor)
+                        else GeminiExtractor())
+        return FallbackExtractor(first, backup)
+    # Alone: a second model of the same maker is weaker evidence, but it is
+    # still a separate reading, and the gate judges both the same.
+    if isinstance(first, GroqExtractor):
+        first.second = (GroqExtractor(settings.groq_api_key,
+                                      settings.groq_second_model, second="")
+                        if settings.groq_second_model else None)
+        if first.second is not None:
+            first.second.max_reply_tokens = settings.groq_second_reply_tokens
+    else:
+        first.second = GeminiExtractor(model=settings.gemini_second_model)
+    return first

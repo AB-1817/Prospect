@@ -486,6 +486,7 @@ export interface RiskFlag {
   key: string;
   title: string;
   status: "raised" | "clear" | "not_assessed";
+  threshold: string;
   attention: string;
   finding: string;
   formula: string;
