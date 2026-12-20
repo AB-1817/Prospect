@@ -677,8 +677,74 @@ class ICNote:
 
     # -- entry point -------------------------------------------------------
 
+    def _executive_summary(self) -> None:
+        """The one-page view, assembled from figures already in this note.
+
+        It states nothing new. Every cell is the same verified fact or
+        computed metric that appears, with its citation, in the section named
+        beside it -- so a summary cannot drift from the body, and cannot carry
+        a figure the gate refused. Where a figure was withheld or blocked, the
+        row says so rather than leaving the committee with a tidier picture
+        than the evidence supports.
+
+        There is deliberately no verdict here. The system does not make or
+        execute an investment decision, and a summary that opened with one
+        would be the single easiest place to forget that.
+        """
+        self._heading("Executive summary", 2)
+        self._labelled(
+            EXTRACTED,
+            "Nothing in this summary is new. Each line repeats a figure "
+            "stated later in the note, with the section that carries its "
+            "citation.")
+
+        table = self._table(["", "Value", "Where it is set out"])
+        rows: list[tuple[str, str, str, bool]] = [
+            ("Issuer", "issuer_name", "1. The issue", False),
+            ("Price band", "price_band_upper", "1. The issue", False),
+            ("Issue size", "issue_size", "1. The issue", True),
+            ("Post-issue market capitalisation", "market_cap_upper",
+             "2. Capital structure", True),
+            ("Revenue, FY2026", "revenue_fy26", "3. Restated financials", False),
+            ("Profit after tax, FY2026", "pat_fy26", "3. Restated financials", False),
+            ("P/E at the cap", "pe_upper", "4. Valuation", True),
+            ("Anchor share of the offer", "anchor_share", "5. The anchor book", True),
+        ]
+        for label, key, where, is_metric in rows:
+            value, _ = (self._metric_cell(key) if is_metric
+                        else self._fact_cell(key))
+            colour = (GREY if value.startswith(
+                ("Not available", "Withheld", "Blocked")) else None)
+            self._row(table, [label, value, where], colours=[None, colour, GREY])
+
+        passed, failed, open_checks = self._compliance_counts()
+        self._para(
+            f"Investment policy: {passed} check(s) pass, {failed} fail, "
+            f"{open_checks} need a person. Section 8 sets out each against its "
+            f"clause. Section 9 lists every field withheld because sources "
+            f"disagree and every calculation the engine refused to make.",
+            size=9)
+        self._para(
+            "No recommendation is offered here or anywhere in this note. The "
+            "system assembles the appraisal; the committee decides.",
+            italic=True, colour=GREY, size=9)
+        self.doc.add_page_break()
+
+    def _compliance_counts(self) -> tuple[int, int, int]:
+        passed = failed = other = 0
+        for check in getattr(self.ap, "checks", []) or []:
+            status = str(getattr(check, "status", "")).lower()
+            if "pass" in status:
+                passed += 1
+            elif "fail" in status or "breach" in status:
+                failed += 1
+            else:
+                other += 1
+        return passed, failed, other
+
     def build(self, path: str | Path) -> Path:
         self._cover()
+        self._executive_summary()
         self._issue()
         self._capital()
         self._financials()

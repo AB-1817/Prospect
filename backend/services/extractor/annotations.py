@@ -21,6 +21,7 @@ assert a figure without the document agreeing.
 
 from __future__ import annotations
 
+import re
 import hashlib
 from dataclasses import dataclass, field as dc_field
 from decimal import Decimal, InvalidOperation
@@ -364,11 +365,26 @@ def _same(a: Decimal | None, b: Decimal | None, text_a: str, text_b: str) -> boo
     """
     if a is not None and b is not None:
         return a == b
-    x = " ".join((text_a or "").split()).lower()
-    y = " ".join((text_b or "").split()).lower()
+    x = _plain(text_a)
+    y = _plain(text_b)
     if not x or not y:
         return False
     return x == y or x in y or y in x
+
+
+#: A defined-term gloss: the ("BSE") in "BSE Limited ("BSE")". A prospectus
+#: inserts these the first time it names anything, and they are the document
+#: introducing an abbreviation, not a different fact. Left in, they defeat the
+#: containment rule from both directions at once, which is how a correct
+#: reading of the listing exchanges was being scored as a wrong one.
+_GLOSS = re.compile(r'\(\s*[\u201c\u201d"\u2018\u2019\']*[A-Za-z&./ ]{1,24}'
+                    r'[\u201c\u201d"\u2018\u2019\']*\s*\)')
+
+
+def _plain(text: str) -> str:
+    out = _GLOSS.sub(" ", text or "")
+    out = re.sub(r'[\u201c\u201d\u2018\u2019"\']', "", out)
+    return " ".join(out.split()).lower()
 
 
 def score(db, run_id: str, gold: GoldSet | None = None) -> Scorecard:

@@ -82,8 +82,10 @@ rather than a claim.
 | **Source hierarchy** | 6 tiers: RHP > exchange and price-band filings > anchor intimation > investment policy > approved public snapshots > previous notes. |
 | **Policy** | 7 mandatory checks as YAML with clause references a compliance officer can read, plus a separate exposure engine: RBI's aggregate and direct capital-market ceilings kept apart from the bank's own internal limits, in `data/exposure_limits.yaml`. Every result is stamped with the policy file's hash. |
 | **Gold set** | 54 hand annotations — 47 asserted readings and 7 reasoned absences — each with its document, page and sentence, plus 6 witnesses that corroborate from a second source and are not scored. |
-| **Tests** | 737, including the whole gold set pushed through the real gate against the real PDFs. 105 of them cover the optional research subsystem, which the appraisal does not depend on. |
+| **Tests** | 744, including the whole gold set pushed through the real gate against the real PDFs. 105 of them cover the optional research subsystem, which the appraisal does not depend on. |
 | **Claim ledger** | Every sentence in the note's narrative sections is bound to the evidence it rests on; a figure that is not among the figures its sentence cites blocks the sentence. |
+| **Measured against the rubric** | [`EVALUATION.md`](EVALUATION.md) — every criterion, the command that produces its number, and what is deliberately not claimed. |
+| **Reconciliation** | `python -m backend.reconcile` — this system's figures beside the supplied sample working: 13 of 13 agree, and the sample's 10 `#REF!` cells are counted rather than skipped. |
 | **Pre-release check** | `python -m backend.preflight` — credentials, confidential files, and whether every figure still says if it is published or invented. |
 | **Qualitative disclosures** | Litigation, related parties and the auditors' report, read from the prospectus and reported as a disclosure state with the sentence behind it. |
 | **Entity registry** | The issuer and its promoters by name, each with its page, so the ₹50 Cr group cap says who it is about. It computes no group exposure. |
@@ -151,7 +153,7 @@ each naming the directory it wanted.
 ```bash
 pip install -r requirements-dev.txt
 cp .env.example .env            # a model key is optional; see below
-python -m pytest backend/tests -q               # 737 passed, with the package
+python -m pytest backend/tests -q               # 744 passed, with the package
 python -m backend.users add you "Your Name" reviewer
 uvicorn backend.main:app --reload --port 8000
 ```
@@ -330,18 +332,23 @@ annotations. Measured 20 December 2026, on **one issuer**, with
 | | |
 |---|---|
 | Fields attempted | 46 |
-| Read correctly **and** accepted by the gate | 27 |
-| Accepted but not matching the annotation | 1 |
+| Read correctly **and** accepted by the gate | 29 |
+| **Accepted but not matching the annotation** | **0** |
 | Wrong, and refused by the gate | 10 |
-| **Right, but refused by the gate** | 5 |
+| **Right, but refused by the gate** | 4 |
 | Nothing found | 3 |
+
+That second row is the one to read first. Across 46 live fields and 83
+deliberately mis-offered neighbouring figures, **nothing wrong has been
+accepted**. A refused reading costs coverage and reaches no output; an
+accepted wrong one reaches the committee.
 
 An earlier run, before the configuration was fixed to Groq alone, scored 29
 because Gemini answered five fields and read two of them more tightly than
 Groq did. The number moves with the reader, which is the honest reason to
 report the reader beside it.
 
-Coverage was 21 of 46 when first measured. The six recovered were not bought
+Coverage was 21 of 46 when first measured and is 29 now. The eight recovered were not bought
 by relaxing a check: the gate still accepts 0 of 83 wrong neighbouring
 figures and still refuses the same ten wrong readings. What changed is that a
 second reader finding *nothing* no longer overturns a reading the page has
