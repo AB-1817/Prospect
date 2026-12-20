@@ -8,6 +8,15 @@ Three questions, asked of the files git would actually distribute:
 2. Is any of the supplied case package, the local database or the OCR cache
    tracked, when every one of those is either confidential or derived from a
    confidential document?
+
+   The cache and the secrets are never allowed, whatever any file says. The
+   case package and the database may be tracked where `distribution.yaml`
+   records that decision, which the owner has made for this private
+   repository; then they are reported as warnings on every run, and the
+   condition the decision rests on -- that the repository is private -- is
+   verified against GitHub rather than taken on trust. A repository flipped to
+   public with the package in its history fails hard, because at that point
+   deleting the files is not enough.
 3. Does every invented figure in the bank position still say that it is
    invented, and does every published one still name its source?
 
@@ -59,10 +68,22 @@ ALLOWED = {
 #: of such a file is still read.
 EXEMPT = "preflight: example"
 
-#: Nothing under these may be tracked by git. A name ending in "/" is a
-#: directory; anything else is matched exactly, so .env is caught and
-#: .env.example, which holds only empty placeholders, is not.
-NEVER_TRACKED = ("data/sources/", "storage/", ".env")
+#: Nothing under these may be tracked by git, and no file can authorise them.
+#: storage/ holds live account passwords and a second copy of every ingested
+#: document; .env holds the API keys. A name ending in "/" is a directory;
+#: anything else is matched exactly, so .env is caught and .env.example, which
+#: holds only empty placeholders, is not.
+NEVER_TRACKED = ("storage/", ".env")
+
+#: Tracking these is a failure unless distribution.yaml authorises it, and a
+#: warning on every run when it does. They are confidential or derived from a
+#: confidential document, so the default is no; but a private repository that
+#: has to be runnable from a clone is a real case, and the way to allow it is
+#: a recorded decision, not a quietly deleted check.
+AUTHORISABLE = ("data/sources/", "data/issuers/")
+
+#: The file that records that decision.
+DISTRIBUTION = "distribution.yaml"
 
 #: Suffixes worth reading. A PDF or an image cannot hide a key that grep
 #: would find anyway, and reading them makes this slow.
@@ -75,6 +96,11 @@ TEXT = {".py", ".ts", ".tsx", ".js", ".mjs", ".json", ".yaml", ".yml", ".md",
 class Result:
     failures: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    #: Something that is true, was decided deliberately, and should be said
+    #: out loud on every run without stopping a release. A warning that
+    #: disappears once somebody gets used to it is not worth having, so these
+    #: are printed every time, above the notes.
+    warnings: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -115,22 +141,107 @@ def scan_secrets(root: Path = BASE_DIR) -> Result:
     return result
 
 
+def authorisation(root: Path = BASE_DIR) -> dict | None:
+    """The recorded decision to track the case package, if there is one."""
+    path = root / DISTRIBUTION
+    if not path.exists():
+        return None
+    try:
+        return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError):
+        return None
+
+
+def remote_is_public(root: Path = BASE_DIR) -> bool | None:
+    """Whether the remote is public. None when it cannot be determined.
+
+    Asked of GitHub rather than of a file, because the file states what
+    somebody intended and this states what is actually the case. A repository
+    flipped to public with the package in its history is the failure this whole
+    check exists to prevent, and it is the one no amount of local care can
+    detect on its own.
+    """
+    out = subprocess.run(
+        ["gh", "repo", "view", "--json", "visibility", "-q", ".visibility"],
+        cwd=root, capture_output=True, text=True, check=False)
+    if out.returncode != 0:
+        return None
+    answer = out.stdout.strip().upper()
+    if answer in {"PUBLIC", "PRIVATE", "INTERNAL"}:
+        return answer == "PUBLIC"
+    return None
+
+
 def scan_tracked_confidential(root: Path = BASE_DIR) -> Result:
-    """The case package, the database and the caches must stay untracked."""
+    """The caches and the secrets must stay untracked; the case package may be
+    tracked only where `distribution.yaml` records that decision."""
     result = Result()
-    for name in tracked_files(root):
+    tracked = tracked_files(root)
+
+    for name in tracked:
         for forbidden in NEVER_TRACKED:
             hit = (name.startswith(forbidden) if forbidden.endswith("/")
                    else name == forbidden)
             if hit:
                 result.failures.append(
-                    f"{name} is tracked by git. {forbidden} holds confidential "
-                    f"or derived material and must not be distributed.")
-    for suffix in (".db", ".sqlite3"):
-        for name in tracked_files(root):
-            if name.endswith(suffix):
-                result.failures.append(f"{name} is a database and is tracked")
-    result.notes.append("no case documents, databases or caches are tracked")
+                    f"{name} is tracked by git. {forbidden} holds live "
+                    f"credentials or derived material and must not be "
+                    f"distributed. No file can authorise this.")
+
+    documents = [n for n in tracked
+                 if any(n.startswith(p) for p in AUTHORISABLE)]
+    databases = [n for n in tracked if n.endswith((".db", ".sqlite3"))]
+    if not documents and not databases:
+        result.notes.append("no case documents, databases or caches are tracked")
+        return result
+
+    decision = authorisation(root)
+    if decision is None or not (decision.get("case_package_tracked")
+                                or decision.get("database_tracked")):
+        for name in documents:
+            result.failures.append(
+                f"{name} is tracked by git and nothing authorises it. The case "
+                f"package is confidential by default; record the decision in "
+                f"{DISTRIBUTION} or take the file out of the history.")
+        for name in databases:
+            result.failures.append(
+                f"{name} is a database and is tracked, with nothing in "
+                f"{DISTRIBUTION} authorising it.")
+        return result
+
+    # Authorised. The decision rests on the repository being private, so that
+    # is the thing to verify rather than restate.
+    stated = str(decision.get("repository_visibility", "")).lower()
+    if stated != "private":
+        result.failures.append(
+            f"{DISTRIBUTION} authorises tracking the case package but gives "
+            f"its visibility as {stated or 'nothing'}. The authorisation "
+            f"rests on the repository being private.")
+    public = remote_is_public(root)
+    if public is True:
+        result.failures.append(
+            "THE REMOTE IS PUBLIC and the case package is in its history. "
+            "Deleting the files now does not remove them: strip them with "
+            "git filter-repo and force push, and treat every existing clone "
+            "as compromised.")
+    elif public is None:
+        result.warnings.append(
+            "the remote's visibility could not be checked (gh is not "
+            "available or not signed in), so the private-repository condition "
+            "this authorisation rests on is unverified")
+
+    if documents:
+        result.warnings.append(
+            f"{len(documents)} case document(s) are tracked, including the "
+            f"confidential policy extract, by the decision recorded in "
+            f"{DISTRIBUTION} on {decision.get('decided_on', 'an unstated date')}. "
+            f"If this repository is ever made public, see its "
+            f"`if_made_public` note first.")
+    if databases:
+        result.warnings.append(
+            f"{', '.join(databases)} tracked: it carries the ingested text of "
+            f"the confidential documents, and as a binary it conflicts rather "
+            f"than merges.")
     return result
 
 
@@ -200,6 +311,7 @@ def run(root: Path = BASE_DIR) -> Result:
     for name, check in CHECKS:
         part = check(root)
         whole.failures += part.failures
+        whole.warnings += [f"{name}: {warning}" for warning in part.warnings]
         whole.notes += [f"{name}: {note}" for note in part.notes]
     return whole
 
@@ -208,11 +320,19 @@ def main() -> int:
     result = run()
     for note in result.notes:
         print(f"  ok   {note}")
+    for warning in result.warnings:
+        print(f"  NOTE {warning}")
     for failure in result.failures:
         print(f"  FAIL {failure}")
     print()
     if result.ok:
-        print("Nothing to stop a release.")
+        if result.warnings:
+            # Said rather than implied: a release is allowed, and something
+            # about it was a deliberate choice somebody should still see.
+            print(f"Nothing to stop a release. {len(result.warnings)} thing(s) "
+                  f"above are deliberate and worth reading anyway.")
+        else:
+            print("Nothing to stop a release.")
         return 0
     print(f"{len(result.failures)} problem(s). Fix them before this goes out.")
     return 1

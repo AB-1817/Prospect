@@ -1,0 +1,53 @@
+# Why the case package is in this repository, and what has to happen if its
+# visibility ever changes.
+#
+# `preflight.py` reads this file. Without it, a tracked case document or a
+# tracked database is a hard failure, which is the right default: those are
+# the two mistakes that end a hackathon badly. With it, they are reported as
+# warnings on every run -- never silently -- and the decision is attributable
+# to a person and a date rather than to a commit nobody remembers.
+#
+# This file cannot authorise everything. storage/ and .env stay forbidden
+# whatever it says, because they hold live account passwords and API keys,
+# and no reason to distribute those exists.
+
+version: "1"
+
+#: The decision.
+case_package_tracked: true
+database_tracked: true
+
+#: The condition the decision rests on. preflight fails if this says anything
+#: but "private", and fails if `gh` reports that the remote is in fact public:
+#: the whole justification is that a private repository is not the "public
+#: repository" the package's governance file forbids.
+repository_visibility: private
+
+decided_by: "the repository owner"
+decided_on: "2026-12-20"
+
+reason: >-
+  A clone should be complete and runnable: the seeded Tonbo case, the two
+  extra issuers' public filings, and the database that holds the verified
+  readings, without a reviewer having to assemble the package by hand first.
+  The package's governance file classifies it Confidential and forbids
+  uploading confidential information to an unapproved PUBLIC repository or
+  collaboration platform. This repository is private, so it is not that; and
+  whether this account is an approved platform for the engagement is the
+  owner's judgement to make.
+
+#: Read this before clicking the button.
+if_made_public: >-
+  Deleting data/ from the tip is NOT enough. Every document stays in the git
+  history and stays downloadable from any clone or fork. Stripping it needs a
+  history rewrite -- git filter-repo --path data/ --path prospect.db --invert-paths
+  -- followed by a force push, and every existing clone has to be discarded.
+  Do that BEFORE changing visibility, not after.
+
+#: Held back whatever this file says. Each line is a reason, not a path.
+never_distributed:
+  - "storage/demo_credentials.txt: live passwords for all four accounts"
+  - "storage/: 74 MB of regenerable cache and a second copy of every document"
+  - ".env: the API keys"
+  - "Capital Market Exposure as on Sep 2026.pptx: the bank's own position,
+     which the case does not need"

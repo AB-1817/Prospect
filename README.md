@@ -82,7 +82,7 @@ rather than a claim.
 | **Source hierarchy** | 6 tiers: RHP > exchange and price-band filings > anchor intimation > investment policy > approved public snapshots > previous notes. |
 | **Policy** | 7 mandatory checks as YAML with clause references a compliance officer can read, plus a separate exposure engine: RBI's aggregate and direct capital-market ceilings kept apart from the bank's own internal limits, in `data/exposure_limits.yaml`. Every result is stamped with the policy file's hash. |
 | **Gold set** | 54 hand annotations — 47 asserted readings and 7 reasoned absences — each with its document, page and sentence, plus 6 witnesses that corroborate from a second source and are not scored. |
-| **Tests** | 617, including the whole gold set pushed through the real gate against the real PDFs. |
+| **Tests** | 737, including the whole gold set pushed through the real gate against the real PDFs. 105 of them cover the optional research subsystem, which the appraisal does not depend on. |
 | **Claim ledger** | Every sentence in the note's narrative sections is bound to the evidence it rests on; a figure that is not among the figures its sentence cites blocks the sentence. |
 | **Pre-release check** | `python -m backend.preflight` — credentials, confidential files, and whether every figure still says if it is published or invented. |
 | **Qualitative disclosures** | Litigation, related parties and the auditors' report, read from the prospectus and reported as a disclosure state with the sentence behind it. |
@@ -124,18 +124,34 @@ the annotation note.
 Python 3.12 (3.10+ should work; 3.12.2 is what this was built and measured
 on), Node 18+.
 
-**The supplied case documents are not in this repository.** They are not ours
-to redistribute, and part of the package is classified Confidential — the
-investment policy extract and the capital market exposure summary. The same
-rule is enforced in the code, so it would be strange to break it here. Place
-the package in `data/sources/`, keeping the organisers' folder names, before
-running the tests that read the real PDFs. Without it the suite still runs:
-472 tests pass and 145 skip, each naming the directory it wanted.
+**The supplied case documents are in this repository, which is private.** That
+is a decision, not an oversight, and it is recorded in `distribution.yaml` with
+its reason and its date: a clone should be complete and runnable without a
+reviewer assembling the package by hand first. The package's governance file
+classifies it Confidential and forbids uploading confidential information to an
+unapproved *public* repository; a private one is not that, and whether this
+account is an approved platform is the owner's judgement.
+
+`python -m backend.preflight` restates this on every run rather than letting it
+fade into the background, and it verifies the condition the decision rests on —
+that the repository is private — against GitHub rather than against the file
+that claims it. **If this repository is ever made public, read
+`distribution.yaml`'s `if_made_public` note first: deleting the documents from
+the tip does not remove them from the history.**
+
+Three things are still absent, and two of them no file can authorise:
+`storage/` (live account passwords, and 74 MB of cache that
+`python -m backend.demo` rebuilds), `.env` (the API keys), and the capital
+market exposure summary, which is the bank's own position rather than anything
+about the issuer.
+
+Where the package is absent, the suite still runs: 472 tests pass and 145 skip,
+each naming the directory it wanted.
 
 ```bash
 pip install -r requirements-dev.txt
 cp .env.example .env            # a model key is optional; see below
-python -m pytest backend/tests -q               # 617 passed, with the package
+python -m pytest backend/tests -q               # 737 passed, with the package
 python -m backend.users add you "Your Name" reviewer
 uvicorn backend.main:app --reload --port 8000
 ```

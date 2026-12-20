@@ -123,3 +123,109 @@ def test_this_repository_is_safe_to_release():
     """The real check, over the real tree. This is the one that matters."""
     result = preflight.run(BASE_DIR)
     assert result.ok, "\n".join(result.failures)
+
+
+def _repo_with_the_package(tmp_path, authorisation: str | None):
+    """A repository tracking a case document, optionally with a decision."""
+    repo = tmp_path / "repo"
+    (repo / "data" / "sources" / "03_Redacted_Internal_Data").mkdir(parents=True)
+    (repo / "data" / "sources" / "03_Redacted_Internal_Data" / "policy.txt").write_text(
+        "an internal limit", encoding="utf-8")
+    (repo / "prospect.db").write_text("not really a database", encoding="utf-8")
+    if authorisation is not None:
+        (repo / "distribution.yaml").write_text(authorisation, encoding="utf-8")
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    subprocess.run(["git", "add", "-Af"], cwd=repo, check=True)
+    return repo
+
+
+AUTHORISED = """
+case_package_tracked: true
+database_tracked: true
+repository_visibility: private
+decided_on: "2026-12-20"
+"""
+
+
+class TestTrackingTheCasePackage:
+    """Confidential by default; allowed only by a decision that is recorded,
+    attributable and re-stated on every run."""
+
+    def test_without_a_decision_it_is_a_failure(self, tmp_path):
+        result = preflight.scan_tracked_confidential(
+            _repo_with_the_package(tmp_path, None))
+        assert not result.ok
+        assert any("nothing authorises it" in f for f in result.failures)
+        assert any("prospect.db" in f for f in result.failures)
+
+    def test_a_recorded_decision_allows_it_and_says_so_every_time(self, tmp_path):
+        result = preflight.scan_tracked_confidential(
+            _repo_with_the_package(tmp_path, AUTHORISED))
+        assert result.ok, result.failures
+        assert any("case document(s) are tracked" in w for w in result.warnings)
+        assert any("prospect.db" in w for w in result.warnings)
+        assert any("2026-12-20" in w for w in result.warnings)
+
+    def test_a_warning_is_not_silence(self, tmp_path):
+        """A release is allowed to proceed, and the thing it proceeds with is
+        named. A check that passes quietly here would be worse than no check."""
+        result = preflight.scan_tracked_confidential(
+            _repo_with_the_package(tmp_path, AUTHORISED))
+        assert result.warnings, "passing silently is the failure mode"
+
+    def test_the_decision_must_rest_on_a_private_repository(self, tmp_path):
+        result = preflight.scan_tracked_confidential(
+            _repo_with_the_package(tmp_path, AUTHORISED.replace(
+                "repository_visibility: private",
+                "repository_visibility: public")))
+        assert not result.ok
+        assert any("rests on the repository being private" in f
+                   for f in result.failures)
+
+    def test_an_unverifiable_visibility_is_said_rather_than_assumed(self, tmp_path):
+        """The temporary repository has no GitHub remote, so the condition
+        cannot be checked. That is reported, not treated as satisfied."""
+        result = preflight.scan_tracked_confidential(
+            _repo_with_the_package(tmp_path, AUTHORISED))
+        assert any("could not be checked" in w for w in result.warnings)
+
+    def test_a_public_remote_fails_however_the_file_reads(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(preflight, "remote_is_public", lambda root: True)
+        result = preflight.scan_tracked_confidential(
+            _repo_with_the_package(tmp_path, AUTHORISED))
+        assert not result.ok
+        assert any("THE REMOTE IS PUBLIC" in f for f in result.failures)
+        assert any("filter-repo" in f for f in result.failures)
+
+    def test_the_cache_cannot_be_authorised(self, tmp_path):
+        """storage/ holds live account passwords. No reason to distribute it
+        exists, so no file may say otherwise."""
+        repo = tmp_path / "repo"
+        (repo / "storage").mkdir(parents=True)
+        (repo / "storage" / "demo_credentials.txt").write_text(
+            "reviewer hunter2", encoding="utf-8")
+        (repo / "distribution.yaml").write_text(AUTHORISED, encoding="utf-8")
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        subprocess.run(["git", "add", "-Af"], cwd=repo, check=True)
+
+        result = preflight.scan_tracked_confidential(repo)
+        assert not result.ok
+        assert any("No file can authorise this" in f for f in result.failures)
+
+    def test_the_env_file_cannot_be_authorised(self, tmp_path):
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / ".env").write_text("GROQ_API_KEY=x\n", encoding="utf-8")
+        (repo / "distribution.yaml").write_text(AUTHORISED, encoding="utf-8")
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        subprocess.run(["git", "add", "-Af"], cwd=repo, check=True)
+        assert not preflight.scan_tracked_confidential(repo).ok
+
+    def test_a_malformed_decision_file_is_no_decision(self, tmp_path):
+        result = preflight.scan_tracked_confidential(
+            _repo_with_the_package(tmp_path, "case_package_tracked: [unclosed"))
+        assert not result.ok
+
+    def test_this_repository_passes_with_its_decision_on_record(self):
+        result = preflight.scan_tracked_confidential(BASE_DIR)
+        assert result.ok, result.failures
