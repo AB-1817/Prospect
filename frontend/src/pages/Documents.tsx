@@ -51,6 +51,14 @@ export function Documents({
   useEffect(load, [load]);
 
   async function ingestBundled() {
+    // It drops sixteen documents about a different issuer into this case,
+    // which is not what someone exploring their own upload expects.
+    if (rows && rows.length > 0 &&
+        !window.confirm(
+          "This adds the 16 bundled Tonbo Imaging documents to this case, " +
+          "alongside the files already here. It is meant for the Tonbo " +
+          "demonstration, not for a case of your own. Add them?"))
+      return;
     setBusy(true);
     setError(null);
     try {
@@ -118,8 +126,13 @@ export function Documents({
             <Button onClick={() => fileInput.current?.click()} disabled={busy}>
               Upload files
             </Button>
-            <Button variant="primary" onClick={ingestBundled} disabled={busy}>
-              Register bundled sources
+            <Button
+              variant={rows && rows.length > 0 ? "default" : "primary"}
+              onClick={ingestBundled}
+              disabled={busy}
+              title="Registers the supplied Tonbo Imaging package from data/sources"
+            >
+              Register the bundled Tonbo case
             </Button>
           </div>
         }
