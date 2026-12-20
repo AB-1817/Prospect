@@ -27,6 +27,7 @@ a test that fails if it stops being true.
 | **No number without a page.** | `services/extractor/verifier.py` — the quote must be found on the cited page and the figure must lie inside the quote, or the value is rejected and never reaches an output. |
 | **No identity without a sign-in.** | `routers/deps.py` — a name or a role in a header or a request body is not read at all. Identity comes from a session token, every decision carries the account that made it, and a request body naming a reviewer is rejected rather than ignored. |
 | **No final release without a second person.** | `services/release_control.py` — a draft is a working paper. A final release needs an account whose role is to approve, who did not prepare the case, with every blocking item closed against the same evidence hash and the same policy file the draft was built from. |
+| **Absence is never reported as a clean bill of health.** | `services/disclosure.py` — litigation, related parties and the audit opinion report one of five states. "The pages were read and said neither" is a different state from "the document says there are none", and from "nobody looked". The sentence that decided it is quoted with its page. |
 | **No sentence with a figure nobody can source.** | `services/claims.py` — every sentence proposed for the note's narrative is a claim bound to the evidence it cites. A figure in it that is not among that evidence blocks the sentence, whether a template or a language model wrote it. Blocked sentences go to the exception report. |
 | **Nothing the day did not know.** | `services/engine/appraisal.py` — a case has a decision date. A document published after it, or whose publication date nobody has recorded, takes no part in the appraisal, so November's results cannot quietly improve an October decision. |
 | **No calculation inside a model.** | `services/engine/calc.py` — every metric is `decimal.Decimal` arithmetic over verified facts. The model is asked only to read. It is never asked to compute, compare, conclude or recommend. |
@@ -84,6 +85,8 @@ rather than a claim.
 | **Tests** | 560, including the whole gold set pushed through the real gate against the real PDFs. |
 | **Claim ledger** | Every sentence in the note's narrative sections is bound to the evidence it rests on; a figure that is not among the figures its sentence cites blocks the sentence. |
 | **Pre-release check** | `python -m backend.preflight` — credentials, confidential files, and whether every figure still says if it is published or invented. |
+| **Qualitative disclosures** | Litigation, related parties and the auditors' report, read from the prospectus and reported as a disclosure state with the sentence behind it. |
+| **Entity registry** | The issuer and its promoters by name, each with its page, so the ₹50 Cr group cap says who it is about. It computes no group exposure. |
 | **API** | 58 routes, every one of them behind a session. |
 | **UI** | 9 screens: Documents, Extraction, Conflicts, Calculations, Policy, Decision support, Outputs, Audit, Scorecard. |
 
@@ -182,18 +185,24 @@ extraction accuracy for such a run at all.
 
 With a key the extraction screen reads the routed pages for real.
 
-**Gemini reads first** (`gemini-3.8-flash`, free from
-<https://aistudio.google.com/apikey>) and **Groq stands behind it**
-(`openai/gpt-oss-120b`, free from <https://console.groq.com/keys>). A hosted
-model has quiet days — a retired model id, a spent daily allowance, a dropped
-connection — and the appraisal should not stop for one. When the first reader
-cannot answer, the other provider is asked, and the field records the model
-that actually answered rather than the one that was asked first.
+**Groq reads** (`openai/gpt-oss-120b`, free from
+<https://console.groq.com/keys>), which is how this prototype is configured
+and measured. `READER` in `.env` names which provider goes first, because
+which one is usable changes with whose free allowance is intact — Gemini's
+free tier is 20 requests a day, which a single evaluation run exhausts.
 
-Every critical field is read twice. With both keys set the second reading
-comes from the other maker, because two passes of one model agreeing proves
-only that the model is consistent. Either key alone is enough; with Gemini
-alone the second reader is `gemini-3.5-flash`.
+With a key for the other provider too, it stands behind the first: a hosted
+model has quiet days, and the appraisal should not stop for one. When the
+first reader cannot answer, the other is asked, and the field records the
+model that actually answered rather than the one that was asked first. A
+provider that reports its allowance spent sits out the rest of the run
+instead of being retried on every field, but still serves answers it has
+already cached.
+
+Every critical field is read twice. Configured as it is now, the second
+reading comes from `qwen/qwen3.8-27b`; with both makers available it comes
+from the other maker, because two passes of one model agreeing proves only
+that the model is consistent.
 
 Google retires model ids. If extraction starts failing with a 404 that names a
 replacement, put that name in `GEMINI_MODEL` and check `/api/health`.
@@ -299,19 +308,25 @@ Against the bundled Tonbo package, with the gold set standing in for the model
 
 `python -m backend.evaluate --live` reads every annotated field from the public
 documents with the live model and compares the result with the hand
-annotations. Measured 20 December 2026, on **one issuer**:
+annotations. Measured 20 December 2026, on **one issuer**, with
+`openai/gpt-oss-120b` reading all 46 fields:
 
 | | |
 |---|---|
 | Fields attempted | 46 |
-| Read correctly **and** accepted by the gate | 29 |
+| Read correctly **and** accepted by the gate | 27 |
 | Accepted but not matching the annotation | 1 |
 | Wrong, and refused by the gate | 10 |
-| **Right, but refused by the gate** | 3 |
+| **Right, but refused by the gate** | 5 |
 | Nothing found | 3 |
 
-Coverage was 21 of 46 when first measured. The eight recovered were not
-bought by relaxing a check: the gate still accepts 0 of 83 wrong neighbouring
+An earlier run, before the configuration was fixed to Groq alone, scored 29
+because Gemini answered five fields and read two of them more tightly than
+Groq did. The number moves with the reader, which is the honest reason to
+report the reader beside it.
+
+Coverage was 21 of 46 when first measured. The six recovered were not bought
+by relaxing a check: the gate still accepts 0 of 83 wrong neighbouring
 figures and still refuses the same ten wrong readings. What changed is that a
 second reader finding *nothing* no longer overturns a reading the page has
 proved, a reader that answers with a whole table row has every figure in it
@@ -347,9 +362,9 @@ it, so a router problem is never mistaken for a model problem:
 
 | Stage | Count | What it means |
 |---|---|---|
-| `PASSED` | 30 | cleared every check |
+| `PASSED` | 28 | cleared every check |
 | `PERIOD_MISMATCH` | 6 | the model read another year's column — refusing these is the point |
-| `CITATION_MISS` | 4 | the model quoted something the page does not say |
+| `CITATION_MISS` | 5 | the model quoted something the page does not say |
 | `CELL_PROOF_MISS` | 3 | the page's own row or column headings could not be resolved |
 | `EXTRACTION_MISS` | 3 | the right page was shown and nothing was found |
 | `ROUTER_MISS` | 0 | the page holding the answer was never shown |
@@ -439,12 +454,15 @@ backend/
                               questions for an analyst, lock-in and stop loss,
                               gross-versus-net reconciliation, audit package
     claims.py                 the claim ledger behind the note's prose
+    disclosure.py             litigation, related parties, audit opinion
+    entities.py               who the group is, by name, with pages
     conflicts.py  audit.py  exposure.py  scorecard.py
   data/
     field_catalogue.yaml      55 fields, digest-stamped
     gold_set.yaml             54 hand annotations
     exposure_limits.yaml      RBI limits, kept apart from the bank's own
-    bank_position.yaml        SIMULATED position; see below
+    bank_position.yaml        published capital, SIMULATED utilisation
+    manual_baseline.yaml      where the team's own timing goes
   tests/                      463 tests
 frontend/src/
   pages/                      the 9 screens

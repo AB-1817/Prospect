@@ -423,14 +423,16 @@
       <div class="col card">
         <h3><span class="n">2</span>How much the bank may bid</h3>
         <table style="margin-top:4px">
-          <tr><td>RBI aggregate, 40% of Tier 1</td><td class="mono">₹4,000 Cr</td><td><span class="tag pass">WITHIN</span></td></tr>
-          <tr><td>RBI direct, 20% of Tier 1</td><td class="mono">₹2,000 Cr</td><td><span class="tag pass">WITHIN</span></td></tr>
-          <tr><td>Internal ceiling, 12%</td><td class="mono">₹1,200 Cr</td><td><span class="tag pass">WITHIN</span></td></tr>
+          <tr><td>RBI aggregate, 40%</td><td class="mono" style="white-space:nowrap">₹5,846 Cr</td><td><span class="tag pass">WITHIN</span></td></tr>
+          <tr><td>RBI direct, 20%</td><td class="mono" style="white-space:nowrap">₹2,923 Cr</td><td><span class="tag pass">WITHIN</span></td></tr>
+          <tr><td>RBI aggregate, consolidated</td><td class="mono">—</td><td><span class="tag hold">NOT TESTED</span></td></tr>
+          <tr><td>Internal ceiling, 12%</td><td class="mono" style="white-space:nowrap">₹1,754 Cr</td><td><span class="tag pass">WITHIN</span></td></tr>
           <tr><td>One industry or group</td><td class="mono">₹50 Cr</td><td><span class="tag fail">BREACH</span></td></tr>
           <tr><td>Below 1% of post-issue capital</td><td class="mono">₹40.1 Cr</td><td><span class="tag pass">WITHIN</span></td></tr>
         </table>
-        <p style="margin-top:10px">A ₹40 Cr bid breaches the group cap first. The binding limit is named, with
-          the largest permitted bid in lots.</p>
+        <p style="margin-top:9px;font-size:15px">Both RBI ceilings are percentages of <b>net worth as on
+          31 March of the previous year</b>, the circular's own base. A ₹40 Cr bid breaches the group cap
+          first, and that limit is named with the largest permitted bid in lots.</p>
       </div>
       <div class="col card">
         <h3><span class="n">3</span>What to ask the issuer</h3>
@@ -441,8 +443,11 @@
           <li>FY2026 profit ₹50.88 Cr against operating cash of <b>−₹63.22 Cr</b>.</li>
         </ul>
         <p class="mute" style="margin-top:9px;font-size:15.5px;line-height:1.4">Each names its figures and pages and ends in questions.
-          No score, no verdict. Litigation, related parties and audit qualifications report
-          <b>not assessed</b> — silence would read as a clean result.</p>
+          No score, no verdict.</p>
+        <p style="margin-top:8px;font-size:14px">Litigation, related parties and the audit opinion
+          are reported as a <b>disclosure state</b>: the document says there are none, or that there
+          are some, or the pages were read and said neither — not the same thing — or nobody looked.
+          The sentence that decided it is quoted with its page.</p>
       </div>
     </div>
     <div class="row">
@@ -452,8 +457,7 @@
           <div class="col"><p>The portal's <b>₹852.09 Cr</b> against the system's <b>₹852.18 Cr</b> is not a
             contradiction. It is the offer at the cap price <i>after the employee discount</i>, and the
             verified facts account for the ₹0.09 Cr in full.</p>
-            <p class="mute">The old prototype would have raised it as a conflict and spent a reviewer's
-              afternoon on it. A genuine contradiction still is one.</p></div>
+            <p class="mute">A genuine contradiction still is one.</p></div>
           <div class="col mono" style="font-size:14.5px;line-height:1.75">
             852.18 &nbsp;gross at the cap price<br>
             852.09 &nbsp;after the employee discount<br>
@@ -471,7 +475,7 @@
       </div>
     </div>
   </div>
-  <div class="foot">Bank capital position and internal limits are simulated and labelled as such on every screen; the RBI percentages are from secondary summaries and are marked unconfirmed. See the limits slide.</div>
+  <div class="foot">The capital base is AU's own published figure; what the bank has already invested is simulated and labelled on every screen. The RBI ceilings were checked against the circular itself. See the limits slide.</div>
 </section>
 
 <!-- 8 ------------------------------------------------------------------ -->
@@ -531,21 +535,20 @@
       <div class="col card" style="flex:1.1">
         <h3>The live model, field by field</h3>
         <p class="mute" style="margin-top:-4px">46 annotated fields read from the public documents,
-          20 December 2026 — <span class="mono">gemini-3.8-flash</span> answered 5 and
-          <span class="mono">openai/gpt-oss-120b</span> the other 41, after the Gemini allowance ran out
-          and the fallback took over</p>
+          read by <span class="mono">openai/gpt-oss-120b</span>, 20 December 2026. Every field records
+          which model answered it, so a mixed run is never reported as one reader's work.</p>
         <table style="margin-top:12px">
           <tr><td style="width:62%">Read correctly <b>and</b> accepted by the gate</td>
-              <td class="mono" style="font-size:19px"><b>29</b></td><td><span class="tag pass">GOOD</span></td></tr>
+              <td class="mono" style="font-size:19px"><b>27</b></td><td><span class="tag pass">GOOD</span></td></tr>
           <tr><td>Wrong, and refused by the gate</td><td class="mono" style="font-size:19px"><b>10</b></td>
               <td><span class="tag pass">WORKING</span></td></tr>
-          <tr><td><b>Right, but refused by our own checks</b></td><td class="mono" style="font-size:19px"><b>3</b></td>
+          <tr><td><b>Right, but refused by our own checks</b></td><td class="mono" style="font-size:19px"><b>5</b></td>
               <td><span class="tag hold">OUR DEFECT</span></td></tr>
           <tr><td>Nothing found</td><td class="mono" style="font-size:19px"><b>3</b></td><td><span class="tag hold">GAP</span></td></tr>
           <tr><td>Accepted but not matching the annotation</td><td class="mono" style="font-size:19px"><b>1</b></td>
               <td><span class="tag fail">COUNTED AGAINST US</span></td></tr>
         </table>
-        <p style="margin-top:12px">Coverage was <b>21 of 46</b> when first measured. The eight
+        <p style="margin-top:12px">Coverage was <b>21 of 46</b> when first measured. The six
           recovered were not bought by relaxing a check: the gate still accepts <b>0 of 83</b> wrong
           neighbouring figures and still refuses the same ten wrong readings. A second reader finding
           <i>nothing</i> no longer overturns a reading the page has proved, and a reader that answers
@@ -553,7 +556,7 @@
           only if exactly one survives.</p>
         <p style="margin-top:9px;font-size:15px">Every miss says which stage lost it:
           <span class="mono">6 PERIOD_MISMATCH</span> (the model reading another year's column, which
-          is the entire point), <span class="mono">4 CITATION_MISS</span>,
+          is the entire point), <span class="mono">5 CITATION_MISS</span>,
           <span class="mono">3 CELL_PROOF_MISS</span>, <span class="mono">3 EXTRACTION_MISS</span>,
           <span class="mono">0 ROUTER_MISS</span>. The single mismatch is the two exchange names
           quoted with the prospectus's own abbreviations, left counted against us.</p>
@@ -599,7 +602,7 @@
 <!-- 10 ----------------------------------------------------------------- -->
 <section class="slide">
   <div class="head">
-    <div><h2>What is simulated, what is unconfirmed, and what it will never do</h2>
+    <div><h2>What is simulated, what is confirmed, and what it will never do</h2>
       <div class="sub">Stated on the slide, on the screen and in the repository — not in a footnote</div></div>
     <div class="brand"><b>PROSPECT</b><span>UC2 · AUreka 2026</span></div>
   </div>
@@ -608,17 +611,20 @@
       <div class="col card warm">
         <h3>Simulated, and labelled everywhere</h3>
         <ul>
-          <li><b>The bank's capital position.</b> Round illustrative figures — a Tier 1 of ₹10,000 Cr and so on.
-            They exercise the exposure engine; they do not describe AU Small Finance Bank. An authorised
-            position drops in at a git-ignored path and is used in preference.</li>
+          <li><b>What the bank has already invested.</b> Its capital-market book is not public, so those
+            figures are invented and say so. The base they are measured against is <i>not</i>: it is AU's
+            own published Pillar 3 figure at 31 March 2026, used as a conservative lower bound of RBI net
+            worth. Consolidated net worth is not published, so that ceiling reports <b>not tested</b>.</li>
           <li><b>The internal limits</b> — a 12% ceiling, a ₹50 Cr group cap — are ours, kept in a separate
             block from the regulatory ones precisely so the two are never confused.</li>
           <li><b>The attention thresholds</b> in the risk engine are the team's judgement, written where a
             reader can disagree with them.</li>
         </ul>
-        <div class="refuse" style="margin-top:12px"><b>Unconfirmed:</b> the RBI 40% and 20% ceilings are from
-          secondary summaries. The file marks them <span class="mono">confirmed_against_primary_text: false</span>
-          and the screen says so under the table. Compliance must check them against the Master Circular.</div>
+        <div class="ok" style="margin-top:12px"><b>Confirmed, and it found a bug.</b> The 40% and 20%
+          ceilings were read against Master Circular – Exposure Norms (RBI/2015-16/70, para 2.3.2.2). The
+          percentages were right; the base was not. We measured them against Tier 1 capital; the circular
+          measures them against <b>net worth as on 31 March of the previous year</b>, a smaller number — so
+          we had been overstating the bank's headroom.</div>
       </div>
       <div class="col card">
         <h3>The confidentiality boundary, enforced not promised</h3>
@@ -626,7 +632,7 @@
           by the organisers' own rules. They are <b>never sent to any external service</b>: the pipeline
           raises rather than handing a non-public document to a remote model, and the OCR engine declares
           whether it reads locally before a page is given to it.</p>
-        <p>Of 55 catalogue fields exactly one comes from a non-public document, and it is read locally. The
+        <p>Of 61 catalogue fields exactly one comes from a non-public document, and it is read locally. The
           supplied package is not in the repository, and the measurement script reports which fields it did
           not send.</p>
         <p class="mute">Secrets live in the environment, never in source, logs or exports. Uploaded files are
