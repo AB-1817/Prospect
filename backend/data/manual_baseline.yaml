@@ -27,31 +27,13 @@ scope: >-
 
 #: One entry per timed task. minutes is the human time; the system's own time
 #: for the same run is measured automatically from the audit trail.
-#: The tasks below are the scope the system covers, broken up so that one
-#: can be timed at a sitting. Put the elapsed minutes against each task you
-#: actually time, and delete the ones you do not. A task left at null is not
-#: counted and does not become a zero. When at least one task has minutes and
-#: `measured` is true, the scorecard compares the total against this run's own
-#: machine time, taken from the audit trail, and shows both numbers.
-tasks:
-  - task: "IPO Working: locate and key the 25 critical fields from the RHP and the exchange filings"
-    minutes: null
-    note: ""
-  - task: "IPO Working: check each keyed figure a second time against the page it came from"
-    minutes: null
-    note: ""
-  - task: "IPO Working: build the derived figures - market capitalisation, the multiples, the ratios - and their formulas"
-    minutes: null
-    note: ""
-  - task: "Policy: test the issue against each of the seven checks and write down the clause relied on"
-    minutes: null
-    note: ""
-  - task: "IC Note: draft the financial performance section from the keyed figures"
-    minutes: null
-    note: ""
-  - task: "IC Note: assemble the remaining sections and the source register"
-    minutes: null
-    note: ""
+tasks: []
+  # - task: "IPO Working: extract and key the 25 critical fields"
+  #   minutes: 0
+  #   note: "what was included, and anything that went wrong"
+  # - task: "IC Note: draft the financial performance section"
+  #   minutes: 0
+  #   note: ""
 
 #: Anything that would make the comparison unfair in either direction.
 caveats: []
