@@ -1,4 +1,4 @@
-# Prospect
+# Prospects
 
 **AUreka 2026 — Use Case 2, Round 3 prototype. Team Outliers.**
 
