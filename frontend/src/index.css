@@ -13,7 +13,13 @@
     --color-charcoal: #262627;
     --color-slate: #696969;
     --color-granite: #555555;
-    --color-taupe: #D1CDC7;
+    /* The quietest step in the text ramp, and it must still be readable.
+       This was #D1CDC7, a hairline colour, while 58 places in the app use it
+       as text-taupe: that is 1.40:1 on canvas, against the 4.5:1 that normal
+       text needs, so captions, run ids and timestamps were close to invisible.
+       #6F6960 reads 4.79 on canvas, 5.26 on paper, 5.43 on raised, and stays
+       lighter than granite so the hierarchy is unchanged. */
+    --color-taupe: #6F6960;
     --color-wash: #E8E2DA;
     --color-bone: #F4F4F4;
     --color-signal: #CF4500;
@@ -56,7 +62,10 @@
     --color-charcoal: #DDD0C2;
     --color-slate: #B0A69B;
     --color-granite: #C8BDB1;
-    --color-taupe: #82776B;
+    /* Was #82776B: 4.13 on canvas, 3.76 on paper, 3.40 on raised, all under
+       the 4.5:1 normal text needs. #9E9386 reads 6.00 / 5.46 / 4.93 and is
+       still the dimmest step, so nothing in the hierarchy moves. */
+    --color-taupe: #9E9386;
     --color-wash: #40332A;
     --color-bone: #322C26;
     --color-signal: #F37338;

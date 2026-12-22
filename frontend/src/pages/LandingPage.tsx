@@ -51,7 +51,7 @@ function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "ne
 
 function Action({ children, href, onClick, variant = "primary", icon = "arrow" }: { children: ReactNode; href?: string; onClick?: () => void; variant?: "primary" | "secondary" | "light" | "darkOutline"; icon?: string }) {
   const base = "inline-flex min-h-11 w-fit items-center justify-center gap-2.5 rounded-control border-[1.5px] px-5 py-2 text-base leading-tight font-medium tracking-tight transition-colors active:scale-[.98]";
-  const styles = variant === "secondary" ? "border-ink bg-raised text-ink hover:bg-wash" : variant === "light" ? "border-canvas bg-canvas text-ink hover:bg-wash" : variant === "darkOutline" ? "border-taupe text-canvas hover:bg-charcoal" : "border-ink bg-ink text-canvas hover:bg-charcoal";
+  const styles = variant === "secondary" ? "border-ink bg-raised text-ink hover:bg-wash" : variant === "light" ? "border-canvas bg-canvas text-ink hover:bg-wash" : variant === "darkOutline" ? "border-canvas text-canvas hover:bg-charcoal" : "border-ink bg-ink text-canvas hover:bg-charcoal";
   const content = <>{children}<Icon name={icon} className="size-4" /></>;
   return href ? <a href={href} className={`${base} ${styles}`}>{content}</a> : <button type="button" onClick={onClick} className={`${base} ${styles}`}>{content}</button>;
 }
