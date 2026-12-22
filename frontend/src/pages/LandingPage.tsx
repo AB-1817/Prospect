@@ -411,13 +411,13 @@ export function LandingPage() {
     }
   }
 
+  // Always ask which case, never guess at one. Jumping straight into the
+  // first run whenever one happened to exist hid the only door to a second
+  // issuer, because the dialog below is where a new appraisal is started.
+  // Skipping it made a system built for any IPO look like one wired to Tonbo.
   function openWorkspace() {
     mobileNav.current?.close();
-    if (runs && runs.length > 0) {
-      navigate(`/runs/${runs[0].run_id}/documents`);
-    } else {
-      workspaceDialog.current?.showModal();
-    }
+    workspaceDialog.current?.showModal();
   }
 
   const current = metrics[selected];
