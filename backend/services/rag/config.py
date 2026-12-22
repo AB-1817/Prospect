@@ -30,9 +30,56 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 
+from backend.config import BASE_DIR
+
+
+def _dotenv() -> dict[str, str]:
+    """`.env`, parsed, as a fallback behind the real environment.
+
+    Every other setting in Prospect is read by pydantic from `.env`, and
+    pydantic does not copy what it reads into `os.environ`. These settings
+    are read with `os.getenv`, so `RAG_ENABLED=true` written in `.env` --
+    the file the application tells a reader to put settings in -- did
+    nothing at all, and the screen went on saying the flag was not set.
+    Reading the file here makes the documented place work.
+
+    The process environment still wins, so a shell export, a container and
+    `render.yaml` all keep their precedence over the file.
+    """
+    # The test suite sets this, so a developer's own `.env` never decides
+    # what a test sees. A test that asserts the flag is off by default has
+    # to be answering for the shipped default, not for this machine.
+    if os.getenv("PROSPECT_IGNORE_DOTENV"):
+        return {}
+    path = BASE_DIR / ".env"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    out: dict[str, str] = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, _, value = line.partition("=")
+        value = value.strip()
+        # Quotes around a value are a shell habit, not part of the value.
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        out[name.strip()] = value
+    return out
+
+
+def _env(name: str) -> str | None:
+    """The process environment first, then `.env`, then nothing."""
+    found = os.getenv(name)
+    if found is not None:
+        return found
+    return _dotenv().get(name)
+
 
 def _flag(name: str, default: bool = False) -> bool:
-    raw = os.getenv(name)
+    raw = _env(name)
     if raw is None:
         return default
     return raw.strip().lower() in {"1", "true", "yes", "on"}
@@ -40,14 +87,14 @@ def _flag(name: str, default: bool = False) -> bool:
 
 def _int(name: str, default: int) -> int:
     try:
-        return int(os.getenv(name, "").strip() or default)
+        return int((_env(name) or "").strip() or default)
     except ValueError:
         return default
 
 
 def _float(name: str, default: float) -> float:
     try:
-        return float(os.getenv(name, "").strip() or default)
+        return float((_env(name) or "").strip() or default)
     except ValueError:
         return default
 
@@ -96,11 +143,11 @@ class RagConfig:
     #: that never ran.
     dense_enabled: bool = field(default_factory=lambda: _flag("RAG_DENSE_ENABLED", False))
     embedding_model: str = field(
-        default_factory=lambda: os.getenv("RAG_EMBEDDING_MODEL", "text-embedding-004"))
+        default_factory=lambda: _env("RAG_EMBEDDING_MODEL") or "text-embedding-004")
     embedding_dimensions: int = field(
         default_factory=lambda: _int("RAG_EMBEDDING_DIMENSIONS", 768))
     embedding_batch: int = field(default_factory=lambda: _int("RAG_EMBEDDING_BATCH", 32))
-    answer_model: str = field(default_factory=lambda: os.getenv("RAG_ANSWER_MODEL", ""))
+    answer_model: str = field(default_factory=lambda: _env("RAG_ANSWER_MODEL") or "")
     #: Below this fused score nothing is treated as evidence, and the answer
     #: abstains instead of reaching for the best of a bad set.
     min_evidence_score: float = field(

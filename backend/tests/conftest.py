@@ -1,7 +1,16 @@
 from __future__ import annotations
 
+import os
 from datetime import timedelta
 from decimal import Decimal
+
+# Tests answer for the code as it ships, never for the machine running them.
+# The research subsystem's settings fall back to `.env` when the process
+# environment is silent, so without this a developer with RAG_ENABLED=true in
+# their own `.env` would see the tests that assert the flag is off by default
+# fail, and someone would eventually "fix" them by deleting the assertion.
+# Set before anything imports a config, which is why it is at module level.
+os.environ.setdefault("PROSPECT_IGNORE_DOTENV", "1")
 
 import pytest
 from sqlalchemy import create_engine

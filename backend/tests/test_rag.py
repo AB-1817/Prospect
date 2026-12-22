@@ -283,6 +283,57 @@ class TestTheFeatureFlag:
         monkeypatch.delenv("RAG_DENSE_ENABLED", raising=False)
         assert RagConfig().dense_enabled is False
 
+    def test_the_env_file_can_switch_it_on(self, monkeypatch, tmp_path):
+        """`.env` is where the app tells a reader to put settings.
+
+        These settings are read with os.getenv, while every other setting in
+        Prospect is read from `.env` by pydantic -- which does not copy what
+        it reads into the process environment. So `RAG_ENABLED=true` in
+        `.env` did nothing, and the screen went on saying the flag was not
+        set while the file plainly said otherwise.
+        """
+        from backend.services.rag import config as rag_config
+
+        env = tmp_path / ".env"
+        env.write_text("RAG_ENABLED=true\nRAG_EMBEDDING_DIMENSIONS=1536\n",
+                       encoding="utf-8")
+        monkeypatch.delenv("RAG_ENABLED", raising=False)
+        monkeypatch.delenv("PROSPECT_IGNORE_DOTENV", raising=False)
+        monkeypatch.setattr(rag_config, "BASE_DIR", tmp_path)
+
+        assert RagConfig().enabled is True
+        assert RagConfig().embedding_dimensions == 1536
+
+    def test_the_real_environment_beats_the_file(self, monkeypatch, tmp_path):
+        """A shell export, a container and render.yaml keep precedence."""
+        from backend.services.rag import config as rag_config
+
+        (tmp_path / ".env").write_text("RAG_ENABLED=true\n", encoding="utf-8")
+        monkeypatch.delenv("PROSPECT_IGNORE_DOTENV", raising=False)
+        monkeypatch.setattr(rag_config, "BASE_DIR", tmp_path)
+        monkeypatch.setenv("RAG_ENABLED", "false")
+
+        assert RagConfig().enabled is False
+
+    def test_a_quoted_value_loses_its_quotes(self, monkeypatch, tmp_path):
+        from backend.services.rag import config as rag_config
+
+        (tmp_path / ".env").write_text('RAG_ANSWER_MODEL="a-model"\n',
+                                       encoding="utf-8")
+        monkeypatch.delenv("RAG_ANSWER_MODEL", raising=False)
+        monkeypatch.delenv("PROSPECT_IGNORE_DOTENV", raising=False)
+        monkeypatch.setattr(rag_config, "BASE_DIR", tmp_path)
+
+        assert RagConfig().answer_model == "a-model"
+
+    def test_the_suite_does_not_read_the_developers_env_file(self):
+        """Why the flag tests above can be trusted on any machine."""
+        import os
+        assert os.getenv("PROSPECT_IGNORE_DOTENV"), (
+            "conftest sets this so a developer's own .env cannot decide "
+            "what a test sees. Without it these tests pass or fail "
+            "depending on whose laptop they run on.")
+
     def test_the_index_version_names_what_built_it(self):
         cfg = RagConfig(chunking=ChunkingConfig(version="chunk-9"),
                         retrieval=RetrievalConfig(version="ret-9"))
