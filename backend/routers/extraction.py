@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -205,6 +207,22 @@ def run_extraction(body: ExtractionIn, run: Run = Depends(get_run),
                              f"public document is sent to a model on another "
                              f"machine, so this one is never read by one. "
                              f"Reclassify it if it is in fact public.")
+            continue
+        # A record without its bytes. The database is committed to the
+        # repository and storage/ is not, so a fresh clone starts with rows
+        # describing documents whose files it never received -- and the
+        # parser raised FileNotFoundError from inside the pass, which the
+        # screen could only report as "Internal Server Error". Nothing in
+        # that message tells a reader to upload the file again. The download
+        # endpoint already answers for the same situation by naming the
+        # checksum it expected; this names the document and says what to do.
+        if not Path(doc.stored_path or "").exists():
+            passed_over(doc, f"its file is not on this machine. The case "
+                             f"records it, with checksum "
+                             f"{doc.checksum_sha256[:16]}..., but storage/ "
+                             f"does not hold it -- which is what a fresh "
+                             f"clone looks like, because storage/ is not in "
+                             f"git. Upload the file again to restore it.")
             continue
         if doc.page_count == 0 or not _has_readable_text(doc):
             passed_over(doc, "no extractable text. If it is a scan, run "

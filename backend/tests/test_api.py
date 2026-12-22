@@ -115,6 +115,35 @@ def test_extraction_without_a_model_says_so_plainly(client, monkeypatch):
     assert "GEMINI_API_KEY" in reply.json()["detail"]
 
 
+def test_a_document_whose_file_is_gone_is_named_not_crashed(client, monkeypatch):
+    """A record without its bytes is a known state, not a server fault.
+
+    prospect.db is committed and storage/ is not, so a fresh clone holds
+    rows describing documents it never received. The parser raised
+    FileNotFoundError from inside the pass and the screen showed "Internal
+    Server Error", which tells a reader nothing and suggests the system is
+    broken rather than that a file needs uploading again.
+    """
+    from pathlib import Path as _Path
+
+    real = _Path.exists
+    monkeypatch.setattr(
+        _Path, "exists",
+        lambda self: False if str(self).endswith(".pdf") else real(self))
+
+    reply = client.post(f"/api/runs/{RUN}/extraction", json={}, headers=ANALYST)
+
+    assert reply.status_code == 202, (
+        "a missing file is a document to pass over with a reason, not a "
+        "500 that discards the whole pass")
+    body = reply.json()
+    assert body["skipped"], "the document should be named as passed over"
+    reasons = " ".join(item["reason"] for item in body["skipped"])
+    assert "not on this machine" in reasons
+    assert "Upload the file again" in reasons, (
+        "the reason has to say what to do about it")
+
+
 # ---------------------------------------------------------- calculations
 
 def test_metrics_carry_formula_and_inputs(client):
