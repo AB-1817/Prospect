@@ -39,13 +39,28 @@ services:
       # connection exhaust Supabase's connection limit under any reload.
       - key: DATABASE_URL
         sync: false
-      # The passwordless role chooser is for a laptop in front of a room, not
-      # for a public URL: this service bakes the case documents into the
-      # image, and a reviewer may read the confidential exposure position.
-      # Set here as well as defaulted off in config.py, so that turning it on
-      # for a demo machine can never follow the code to the deployment.
+      # On for this deployment, deliberately. Round 3 is judged by people
+      # opening a link, and handing three passwords round a panel is a worse
+      # answer than a labelled door.
+      #
+      # It is not a hole in the permission model. Choosing a role mints a
+      # real session token; the server still reads identity from that token
+      # alone; a request that names a role in its body is still rejected;
+      # every role boundary still holds, including an approver being refused
+      # their own draft. Each entry is written to the audit trail carrying
+      # the warning that no password was asked for. What is lost is proof
+      # that a named person was behind an action, and the screens say so
+      # rather than hiding it.
+      #
+      # That loss is affordable here because this service holds nothing
+      # private. The bank's exposure utilisation in bank_position.yaml is
+      # SIMULATED and labelled as such on every screen that shows it; the
+      # capital figures are AU's own published Pillar 3 disclosure; and the
+      # case package is already in the public repository this image builds
+      # from. A real installation gets the closed door, because config.py
+      # still defaults this to False.
       - key: DEMO_ROLES
-        value: "false"
+        value: "true"
       # Keys are set in the dashboard, never in this file: the file is
       # committed and a key is a credential. Groq reads first and Gemini
       # stands behind it; either alone is enough.

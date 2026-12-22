@@ -301,12 +301,15 @@ reads identity from that token alone, and a request that names a role in its
 body is still rejected. It changes who may obtain a session, not whether one is
 required.
 
-It is off unless something turns it on: `config.py` defaults it to `False`,
-and `render.yaml` sets it to `"false"` again for the deployed service, so
-enabling it on a demo machine cannot follow the code to a public URL. That
-service bakes the case documents into its image and a reviewer may read the
-confidential exposure position, which is the reason the chooser is for a
-laptop in front of a room and not for a hosted deployment.
+It is off unless something turns it on: `config.py` defaults it to `False`, so
+an installation that says nothing about it gets the closed door. `render.yaml`
+turns it on for the hosted service, which is the deliberate choice described
+above and not an oversight. Nothing private is behind that door: the bank's
+exposure *utilisation* in `backend/data/bank_position.yaml` is simulated and
+labelled as such wherever it appears, the capital figures beside it are AU's
+own published Pillar 3 disclosure, and the case package is already in this
+public repository. A bank running this for real sets `DEMO_ROLES` nowhere and
+issues accounts with `python -m backend.users add`.
 
 ```bash
 cd frontend && npm install && npm run dev      # http://localhost:5173
