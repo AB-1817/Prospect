@@ -291,3 +291,69 @@ def test_the_page_cache_does_not_leak_between_documents(db):
     assert leaked == [], (
         f"pages {leaked} are cached from the previous document and could be "
         f"scored as pages of this one")
+
+
+class TestAReadingIsSavedAsSoonAsItIsMade:
+    """A pass commits each field, not the whole catalogue at the end.
+
+    Reading one field takes tens of seconds against a real model, so a
+    catalogue takes tens of minutes. When the pass held a single write
+    transaction for all of it, three things followed: nothing was visible
+    until the end, so the screen could not tell work from a hang; a failure
+    part way discarded every reading already paid for; and because SQLite
+    permits one writer at a time, unrelated requests queued behind the pass
+    and then failed, which is how an extraction died with "database is
+    locked" while recording a sign-in.
+    """
+
+    def _commits(self, db, monkeypatch):
+        """How many readings existed at each commit during the pass."""
+        seen: list[int] = []
+        real = db.commit
+
+        def spy():
+            real()
+            seen.append(db.query(ExtractedField).count())
+
+        monkeypatch.setattr(db, "commit", spy)
+        return seen
+
+    def test_each_field_is_committed_as_it_is_read(self, db, rhp_doc, monkeypatch):
+        seen = self._commits(db, monkeypatch)
+        run_with(db, rhp_doc,
+                 {"Profit after tax, FY2026": TRUE_PAT},
+                 only=["pat_fy26", "revenue_fy25", "registrar"])
+
+        assert len(seen) >= 3, (
+            f"three fields were read and the pass committed {len(seen)} "
+            f"time(s). Each reading should be committed as it is made.")
+        assert seen == sorted(seen), (
+            f"the number of stored readings fell during the pass: {seen}")
+        assert seen[0] < seen[-1], (
+            f"every reading appeared at the same commit ({seen}), so the "
+            f"pass is still saving all of its work at the end.")
+
+    def test_a_reading_is_whole_when_it_is_committed(self, db, rhp_doc, monkeypatch):
+        """A field, its page and its audit entry land together."""
+        from backend.models import AuditEvent
+
+        pairs: list[tuple[int, int]] = []
+        real = db.commit
+
+        def spy():
+            real()
+            pairs.append((db.query(ExtractedField).count(),
+                          db.query(AuditEvent).filter(
+                              AuditEvent.action.in_((
+                                  "field.verified", "field.rejected",
+                                  "field.not_found"))).count()))
+
+        monkeypatch.setattr(db, "commit", spy)
+        run_with(db, rhp_doc, {"Profit after tax, FY2026": TRUE_PAT},
+                 only=["pat_fy26", "revenue_fy25"])
+
+        for fields, events in pairs:
+            assert fields == events, (
+                f"at one commit there were {fields} reading(s) but {events} "
+                f"audit entr(ies). A reading and its trail must be written "
+                f"in the same transaction, or a crash can separate them.")

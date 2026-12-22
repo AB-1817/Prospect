@@ -150,6 +150,23 @@ class ExtractionPipeline:
             report.outcomes.append(
                 self._one_field(spec, document, doc, sections, labels, inverse, report)
             )
+            # Commit each reading as it is made, not the whole pass at the
+            # end. A field takes tens of seconds, so a catalogue takes tens
+            # of minutes, and holding one write transaction open for that
+            # long had three costs. Nothing was visible until the end, so a
+            # reader could not tell work from a hang. Anything that failed
+            # part way -- including SQLite refusing a second writer after
+            # its busy timeout -- rolled back every reading already paid
+            # for. And because SQLite allows one writer at a time, an
+            # unrelated request as small as recording a sign-in blocked
+            # behind the pass and then failed.
+            #
+            # A reading is complete on its own: the field, its evidence and
+            # its audit entry are written together by _one_field, so this
+            # commits whole readings, never half of one. The `done` set
+            # above skips fields already verified for this document, so a
+            # pass that stops part way is continued by running it again.
+            self.db.commit()
         self.db.commit()
         record(self.db, self.run_id, "extraction.pass_complete",
                subject=document.doc_id, payload=report.summary())

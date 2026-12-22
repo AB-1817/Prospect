@@ -6,7 +6,7 @@
  * confirming a figure is a matter of looking at it.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { useCanReview } from "../lib/session";
 import type {
@@ -58,6 +58,11 @@ export function Extraction({
   const [error, setError] = useState<string | null>(null);
   const [runReport, setRunReport] = useState<ExtractionRunResult | null>(null);
   const [busy, setBusy] = useState(false);
+  //: How far a pass has got, so the button can say so. Null when idle.
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  //: Set by Stop. Checked between batches, never mid-request: a reading
+  //: already paid for is allowed to finish and be saved.
+  const stopped = useRef(false);
 
   const load = useCallback(() => {
     api
@@ -123,22 +128,83 @@ export function Extraction({
       }
     : null;
 
+  // Reading one field takes tens of seconds, so a whole catalogue is tens of
+  // minutes. Asking for all of it in one request meant a single call that
+  // returned nothing until the end: no count moved, no row appeared, and a
+  // reader could not tell work from a hang. The pass also commits once, at
+  // the end, so a failure or a closed tab threw away everything read.
+  //
+  // The endpoint already accepts `only`, so the work is sent in small
+  // batches instead. Each batch commits on the server and is loaded into the
+  // table before the next goes out, which makes the progress real rather
+  // than animated. The server skips fields already verified for a document,
+  // so stopping and pressing the button again continues where this left off.
+  const BATCH = 3;
+
+  // Measured, not guessed: five fields read live from the Tonbo package with
+  // nothing served from cache took 238.1s in total, a mean of 47.6s each,
+  // ranging from 3.8s on a short exchange filing to 65.8s on the prospectus.
+  // It is only ever shown as "about N minutes", because the spread is wide
+  // and a free-tier key can pause mid-pass when the allowance runs down.
+  const SECONDS_PER_FIELD = 48;
+
   async function runExtraction() {
     setBusy(true);
     setError(null);
     setRunReport(null);
+    stopped.current = false;
+
+    // Fields not yet read, in catalogue order. With no catalogue loaded,
+    // fall back to asking for everything in one request as before.
+    const queue = unread.map((f) => f.key);
+    setProgress(queue.length ? { done: 0, total: queue.length } : null);
+
+    const total: ExtractionRunResult = {
+      documents_read: 0, fields_read: 0, conflicts_opened: 0,
+      skipped: [], nothing_was_read: true,
+    };
+    const seen = new Set<string>();
+
     try {
-      const result = await api.post<ExtractionRunResult>(
-        `/api/runs/${runId}/extraction`,
-        {},
-      );
-      setRunReport(result);
+      if (!queue.length) {
+        const result = await api.post<ExtractionRunResult>(
+          `/api/runs/${runId}/extraction`, {},
+        );
+        setRunReport(result);
+      } else {
+        for (let at = 0; at < queue.length; at += BATCH) {
+          if (stopped.current) break;
+          const batch = queue.slice(at, at + BATCH);
+          const result = await api.post<ExtractionRunResult>(
+            `/api/runs/${runId}/extraction`, { only: batch },
+          );
+          total.documents_read = Math.max(total.documents_read,
+                                          result.documents_read);
+          total.fields_read += result.fields_read;
+          total.conflicts_opened += result.conflicts_opened;
+          result.skipped.forEach((item) => {
+            if (seen.has(item.document)) return;
+            seen.add(item.document);
+            total.skipped.push(item);
+          });
+          if (!result.nothing_was_read) total.nothing_was_read = false;
+
+          setProgress({ done: Math.min(at + batch.length, queue.length),
+                        total: queue.length });
+          load();
+          onChange();
+        }
+        setRunReport(total);
+      }
       load();
       onChange();
     } catch (cause) {
+      // Whatever was read before the failure is committed and on screen.
       setError((cause as Error).message);
+      load();
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   }
 
@@ -197,9 +263,40 @@ export function Extraction({
           title="Extracted fields"
           subtitle="Each row is one reading. A reading is never edited; a correction is recorded beside it."
           right={
-            <Button variant="primary" onClick={runExtraction} disabled={busy}>
-              {busy ? "Reading…" : "Run extraction"}
-            </Button>
+            <div className="flex items-center gap-2">
+              {busy && progress && (
+                <span
+                  role="status"
+                  aria-live="polite"
+                  className="text-[11px] tabular-nums text-granite"
+                >
+                  read {progress.done} of {progress.total}
+                  <span className="ml-1 text-taupe">
+                    &middot; about {Math.max(1, Math.round(
+                      ((progress.total - progress.done) * SECONDS_PER_FIELD)
+                      / 60))} min left
+                  </span>
+                </span>
+              )}
+              {busy && (
+                <Button
+                  variant="quiet"
+                  onClick={() => { stopped.current = true; }}
+                  title="Finish the batch being read, keep everything already saved, and stop"
+                >
+                  Stop
+                </Button>
+              )}
+              <Button variant="primary" onClick={runExtraction} disabled={busy}>
+                {busy
+                  ? progress
+                    ? `Reading… ${progress.done}/${progress.total}`
+                    : "Reading…"
+                  : read.size > 0
+                    ? "Continue extraction"
+                    : "Run extraction"}
+              </Button>
+            </div>
           }
         >
           <div className="flex flex-wrap gap-1 border-b border-ink-10 px-4 py-2 text-[11px]">
